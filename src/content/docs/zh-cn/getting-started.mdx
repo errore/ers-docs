@@ -64,7 +64,7 @@ ERS支持两种渲染管线：`前向渲染` 和 `延迟渲染` 。您可以根�
 
 <Aside type="caution" title="注意">
 
-如果您使用 **UE 5.7** ，需要在项目设置中搜索 `Substrate` 并关闭 `Enable Substrate (Beta)` 选项，否则会导致ERS无法正常工作。
+如果您使用 **UE 5.7 / UE 5.8**，需要在项目设置中搜索 `Substrate` 并关闭 `Enable Substrate (Beta)` 选项（确保 `r.Substrate=False`），否则会导致 Deferred ERS 无法正常工作。
 
 </Aside>
 
@@ -76,4 +76,14 @@ ERS支持两种渲染管线：`前向渲染` 和 `延迟渲染` 。您可以根�
 
 在项目设置中搜索 `Forward` 并打开 `Use Forward Shading` 选项。
 
-<LinkCard title="如何在前向渲染中使用ERS？" href="/zh-cn/nodes/forward-nodes/" /> 
+<LinkCard title="如何在前向渲染中使用ERS？" href="/zh-cn/nodes/forward-nodes/" />
+
+## 4. 全新 AI Native 材质工作流（v2.0）
+
+从 **ERS v2.0** 开始，您除了传统的材质蓝图连线之外，还可以使用内置的 **Agent Native HLSL Material System**：通过单文件 `.ers.hlsl` 纯文本直接编译生成原生 `UMaterial`、`UMaterialFunction` 与 `MPC + Global RT`，并借助一键部署的内置 `ers-hlsl-material` Agent Skill 让 AI 编程助手自动完成编写、热重载与 `status.json` 闭环验证。
+
+<LinkCard
+    title="进入 AI Native 材质系统快速上手"
+    description="了解单文件 .ers.hlsl、内置 Agent Skill 一键安装与全管线模板。"
+    href="/zh-cn/ai-native/overview/"
+/>

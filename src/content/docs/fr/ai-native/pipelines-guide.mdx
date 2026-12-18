@@ -1,0 +1,317 @@
+---
+title: Guides par pipeline et modèles .ers.hlsl
+description: Matrice des pipelines, bibliothèque ERSMaterialCommon.ush et modèles complets pour PC Forward, Mobile Forward SIMD et PC Deferred.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Matrice des pipelines et contraintes
+
+Vérifiez toujours le pipeline actif du projet (`Saved/ERS/HLSLMaterials/environment.json` ou `Config/DefaultEngine.ini`) avant de choisir vos directives. Forward ERS et Deferred ERS sont des pipelines distincts et **ne peuvent pas être combinés** dans un même matériau.
+
+| Pipeline | Configuration | Directive ERS | Capacités d'éclairage | Limites et précautions |
+|---|---|---|---|---|
+| **PC Forward** | `r.ForwardShading=True` | `@shading CustomLight` | Boucle d'éclairage personnalisée (`ERS_GetMainLight()`, jusqu'à **5** lumières locales, indirect/SSS, lightmap pure, réflexions, SSAO, vue Unlit). Auto-injecte `ENABLE_CUSTOM_LIGHT_PASS=1`. | Sortie finale sur `EmissiveColor`. Utilisez `CalcNormal` séparé avec une normal map. |
+| **Mobile Forward** | `SHADING_PATH_MOBILE` + Forward | `@shading CustomLight` | Directionnelle + jusqu'à **4** lumières locales en vecteurs SIMD `float4` (`ERS_GetMobileLocalLights4()`). | N'indexez jamais `CustomLightPack.Lights[i]` sous `SHADING_PATH_MOBILE`. |
+| **PC Deferred** | `r.ForwardShading=False`<br />**`r.Substrate=False`** | `@shading DeferredCustomLight`<br />`@deferred_style Style1..4` | Modèle GBuffer dédié (`SHADINGMODELID_DEFERRED_CUSTOM_LIGHT`), 4 BxDF stylisés + broches par pixel éclairage/Lumen. | **Substrate n'est PAS pris en charge en Deferred ERS !** `r.Substrate=False` obligatoire. |
+| **Standard UE** | Tous | `@shading DefaultLit` / `Unlit` | PBR standard, Unlit, `@domain PostProcess`, `@domain UI`, `@mode function`, `@mode collection`. | Règles UE standard. |
+
+<Aside type="danger" title="CRITIQUE : Deferred ERS exige r.Substrate=False">
+Les projets utilisant Deferred ERS (en particulier **UE 5.7 / 5.8** où Substrate peut être activé par défaut) **doivent** définir `r.Substrate=False` dans `Config/DefaultEngine.ini` (Legacy GBuffer). Sous Substrate, `SHADINGMODELID_DEFERRED_CUSTOM_LIGHT` et les contrôles Lumen sont contournés.
+</Aside>
+
+---
+
+<span id="pc-forward"></span>
+
+## 1. PC Forward (`@shading CustomLight`)
+
+### Helpers intégrés (`/ERS/Material/ERSMaterialCommon.ush`)
+
+Inclus automatiquement avec `@shading CustomLight` :
+
+| Fonction | Rôle |
+|---|---|
+| `ERS_GetMainLight()` | Retourne `FERSLightInfo` (`L`, `Color`, `Attenuation`, `Shadow`, `SpecularScale`, `bIsRect`, `bValid`) |
+| `ERS_GetLocalLightCount()` | Nombre de lumières locales actives (max `5` sur PC, `4` sur Mobile) |
+| `ERS_GetLocalLight(uint Index)` | Lit la lumière locale `Index` (PC ou dépaquetage de repli sur Mobile) |
+| `ERS_GetIndirectDiffuse()` | Diffus indirect précalculé + skylight |
+| `ERS_GetIndirectSubsurface()` | Éclairage indirect subsurface |
+| `ERS_GetBakedLightmapDiffuse()` | Contribution lightmap pure (sans skylight) |
+| `ERS_GetReflections()` | Échantillon des captures de réflexion |
+| `ERS_GetSSAO()` | Facteur SSAO (`0..1`) |
+| `ERS_ApplyUnlitViewmode(Lit, Unlit)` | Affiche proprement l'albédo en mode Unlit |
+| `ERS_SmoothStepBand(Val, Threshold, Feather)` | Bande toon 2 tons lissée |
+| `ERS_SteppedRamp(Val, Steps, Feather)` | Rampe toon multi-paliers |
+| `ERS_FresnelRim(WorldNormal, CameraVector, Power, Bias)` | Facteur Fresnel de contour |
+
+### Modèle PC Forward complet (Toon + Normal Map + WPO + Lumières locales)
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_StylizedToon
+// @domain Surface
+// @blend Opaque
+// @shading CustomLight
+// @two_sided false
+// @tangent_space_normal true
+
+#include "/ERS/Material/ERSMaterialCommon.ush"
+
+// @param(Group="Base", Default=(0.95, 0.85, 0.80, 1.0))
+float4 BaseTint;
+
+// @param(Group="Base", Default=(1.0, 1.0))
+float2 UVTiling;
+
+// @param(Group="Toon", Default=0.45, Min=0.0, Max=1.0)
+float ShadowThreshold;
+
+// @param(Group="Toon", Default=0.05, Min=0.001, Max=0.5)
+float ShadowFeather;
+
+// @param(Group="Rim", Default=true, Static=true)
+bool bUseRim;
+
+// @param(Group="Rim", Default=(1.0, 0.95, 0.85, 1.0))
+float4 RimColor;
+
+// @param(Group="Rim", Default=4.0, Min=0.5, Max=12.0)
+float RimPower;
+
+// @param(Group="Wind", Default=0.0, Min=0.0, Max=10.0)
+float WindAmplitude;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+
+// @param(Group="Textures", Default="/Engine/EngineMaterials/DefaultNormal")
+Texture2D NormalMap;
+
+struct FToonLitResult
+{
+    float3 Color;
+    float Band;
+};
+
+FToonLitResult EvalToonLight(float3 Albedo, float3 N, FERSLightInfo Light)
+{
+    FToonLitResult Out;
+    float NoL = dot(N, Light.L);
+    Out.Band = ERS_SmoothStepBand(NoL, ShadowThreshold, ShadowFeather) * Light.Shadow;
+    Out.Color = Albedo * Light.Color * Light.Attenuation * Out.Band;
+    return Out;
+}
+
+void CalcNormal(FMaterialPixelParameters Parameters, out float3 Normal)
+{
+    float2 UV = Parameters.TexCoords[0] * UVTiling;
+    Normal = UnpackNormalMap(Texture2DSample(NormalMap, NormalMapSampler, UV));
+}
+
+void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)
+{
+    float Sway = sin(ResolvedView.GameTime * 2.0f + Parameters.WorldPosition.x * 0.05f);
+    float Mask = saturate(Parameters.VertexColor.r);
+    WorldPositionOffset = float3(0.0f, 0.0f, Sway * Mask * WindAmplitude);
+}
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float2 UV = Parameters.TexCoords[0] * UVTiling;
+    float3 Albedo = Texture2DSample(AlbedoMap, AlbedoMapSampler, UV).rgb * BaseTint.rgb;
+
+    float3 N = normalize(Parameters.WorldNormal);
+    float3 V = normalize(Parameters.CameraVector);
+
+    FERSLightInfo MainLight = ERS_GetMainLight();
+    FToonLitResult MainRes = EvalToonLight(Albedo, N, MainLight);
+    float3 Direct = MainRes.Color;
+
+    for (uint i = 0; i < ERS_GetLocalLightCount(); ++i)
+    {
+        FToonLitResult LocalRes = EvalToonLight(Albedo, N, ERS_GetLocalLight(i));
+        Direct += LocalRes.Color;
+    }
+
+    float3 Indirect = Albedo * ERS_GetIndirectDiffuse() * ERS_GetSSAO();
+    float3 FinalColor = Direct + Indirect;
+
+    if (bUseRim)
+    {
+        float Rim = ERS_FresnelRim(N, V, RimPower, 0.0f) * MainRes.Band;
+        FinalColor += RimColor.rgb * Rim;
+    }
+
+    EmissiveColor = ERS_ApplyUnlitViewmode(FinalColor, Albedo);
+}
+```
+
+---
+
+<span id="mobile-forward"></span>
+
+## 2. Mobile Forward (`SHADING_PATH_MOBILE` SIMD)
+
+Sur Mobile Forward, les 4 lumières locales sont regroupées en vecteurs `float4` accessibles via `ERS_GetMobileLocalLights4()` (`FERSMobileLocalLights4` : `DirX/Y/Z`, `Intensity`, `ColorR/G/B`), permettant d'évaluer les 4 sources sans boucle ni branchement.
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_MobileReadyToon
+// @domain Surface
+// @blend Opaque
+// @shading CustomLight
+// @tangent_space_normal true
+
+#include "/ERS/Material/ERSMaterialCommon.ush"
+
+// @param(Group="Base", Default=(0.95, 0.88, 0.82, 1.0))
+float4 BaseTint;
+
+// @param(Group="Toon", Default=0.05, Min=0.001, Max=0.5)
+float ToonSmooth;
+
+// @param(Group="Toon", Default=0.35, Min=0.01, Max=0.99)
+float SpecSmoothness;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float2 UV = Parameters.TexCoords[0];
+    float3 Albedo = Texture2DSample(AlbedoMap, AlbedoMapSampler, UV).rgb * BaseTint.rgb;
+    float3 N = normalize(Parameters.WorldNormal);
+    float3 V = normalize(Parameters.CameraVector);
+    float3 DirectLight = float3(0.0f, 0.0f, 0.0f);
+
+    FERSLightInfo MainLight = ERS_GetMainLight();
+    if (MainLight.bValid)
+    {
+        float NoL = dot(MainLight.L, N);
+        float3 H = normalize(MainLight.L + V);
+        float HoN = saturate(dot(H, N));
+        float Diff = smoothstep(-ToonSmooth, ToonSmooth, NoL) * MainLight.Shadow;
+        float Spec = smoothstep(1.0f - SpecSmoothness - ToonSmooth, 1.0f - SpecSmoothness, HoN * Diff);
+        DirectLight += (Diff + Spec) * MainLight.Attenuation * MainLight.Color;
+    }
+
+#if defined(SHADING_PATH_MOBILE) && SHADING_PATH_MOBILE
+    FERSMobileLocalLights4 ML = ERS_GetMobileLocalLights4();
+    float4 NoL4 = ML.DirX * N.x + ML.DirY * N.y + ML.DirZ * N.z;
+    float4 Hx = ML.DirX + V.x, Hy = ML.DirY + V.y, Hz = ML.DirZ + V.z;
+    float4 InvLen = rsqrt(Hx * Hx + Hy * Hy + Hz * Hz + 1e-4f);
+    Hx *= InvLen; Hy *= InvLen; Hz *= InvLen;
+    float4 HoN4 = saturate(Hx * N.x + Hy * N.y + Hz * N.z);
+
+    float4 Diff4 = smoothstep(-ToonSmooth, ToonSmooth, NoL4);
+    float4 Spec4 = smoothstep(1.0f - SpecSmoothness - ToonSmooth, 1.0f - SpecSmoothness, HoN4) * step(0.01f, Diff4);
+    float4 Weights = (Diff4 + Spec4) * ML.Intensity;
+    DirectLight.r += dot(Weights, ML.ColorR);
+    DirectLight.g += dot(Weights, ML.ColorG);
+    DirectLight.b += dot(Weights, ML.ColorB);
+#else
+    for (uint i = 0; i < ERS_GetLocalLightCount(); ++i)
+    {
+        FERSLightInfo L = ERS_GetLocalLight(i);
+        float NoL = dot(L.L, N);
+        float3 H = normalize(L.L + V);
+        float HoN = saturate(dot(H, N));
+        float Diff = smoothstep(-ToonSmooth, ToonSmooth, NoL) * L.Shadow;
+        float Spec = smoothstep(1.0f - SpecSmoothness - ToonSmooth, 1.0f - SpecSmoothness, HoN * Diff);
+        DirectLight += (Diff + Spec) * L.Attenuation * L.Color;
+    }
+#endif
+
+    float3 FinalColor = Albedo * (DirectLight + ERS_GetIndirectDiffuse() * ERS_GetSSAO());
+    EmissiveColor = ERS_ApplyUnlitViewmode(FinalColor, Albedo);
+}
+```
+
+<Aside type="tip" title="Checklist Mobile">
+- Protégez toujours `rsqrt(...)` avec `+ 1e-4f` pour éviter les `NaN` quand moins de 4 lumières sont actives.
+- Normalisez chaque demi-vecteur 3D individuellement, jamais `normalize(Hx)` sur la voie SIMD.
+- Maintenez le nombre de samplers `<= 8` (ES3.1 / Mobile Vulkan).
+</Aside>
+
+---
+
+<span id="pc-deferred"></span>
+
+## 3. PC Deferred (`@shading DeferredCustomLight`)
+
+### Styles intégrés et `DeferredStyleData` (`0.0..1.0`)
+
+| Directive | BxDF intégré | Signification de `DeferredStyleData` (`0..1`) |
+|---|---|---|
+| `@deferred_style Style1` | PBR natif UE (Lambert/RoughDiffuse + GGX) | Réservé aux extensions personnalisées |
+| `@deferred_style Style2` | Smooth Toon (2 tons smoothstep + spéculaire toon) | `ToonSmoothness` (largeur de transition) |
+| `@deferred_style Style3` | Multi-step Toon (cel shading par paliers) | `NumSteps = floor(Data * 5) + 1` (1..6 paliers) |
+| `@deferred_style Style4` | Retro-Reflective (rétro-réflexion selon `VoL`) | `RetroStrength` (`0` = GGX, `1` = rétro-réflexion complète) |
+
+### Broches de contrôle éclairage et Lumen par pixel
+
+| Broche `out` (`float`) | Slot GBuffer | Effet | Défaut |
+|---|---|---|---|
+| `LightIntensity` | `SubsurfaceColor.r` → `CustomData.r` | Multiplicateur des lumières locales | `1.0` |
+| `LumenSpecIntensity` | `SubsurfaceColor.g` → `CustomData.g` | Poids spéculaire Lumen et rétro-diffusion | `1.0` |
+| `MainLightBrighterIntensity` | `SubsurfaceColor.b` → `CustomData.b` | Multiplicateur directionnelle (`saturate(val) * 5.0`, **`0.2 = 1.0x`**) | `0.2` (`1.0x`) |
+| `LumenDiffuseAOIntensity` | `Metallic` → `CustomData.a` | Poids diffus indirect Lumen et AO | `1.0` |
+
+<Aside type="caution" title="Ne pas utiliser Metallic comme métal PBR en Deferred ERS">
+`GBuffer.Metallic` est occupé par `EncodeStyleMask(StyleID, Data)`, et la broche `Metallic` alimente `GBuffer.CustomData.a` (`LumenDiffuseAOIntensity`). Déclarez toujours explicitement `out float LumenDiffuseAOIntensity`.
+</Aside>
+
+### Modèle Deferred ERS complet
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_DeferredStylized
+// @domain Surface
+// @blend Opaque
+// @shading DeferredCustomLight
+// @deferred_style Style2
+// @tangent_space_normal true
+
+// @param(Group="Base", Default=(0.85, 0.42, 0.32, 1.0))
+float4 BaseColorTint;
+
+// @param(Group="Style", Default=0.15, Min=0.0, Max=1.0)
+float ToonSmoothness;
+
+// @param(Group="ERS Controls", Default=0.25, Min=0.0, Max=1.0)
+float MainLightScale; // 0.2 = 1.0x, 0.25 = 1.25x
+
+// @param(Group="ERS Controls", Default=0.85, Min=0.0, Max=1.0)
+float LumenDiffuseAOWeight;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+
+void Main(
+    FMaterialPixelParameters Parameters,
+    out float3 BaseColor,
+    out float Specular,
+    out float Roughness,
+    out float DeferredStyleData,
+    out float LightIntensity,
+    out float LumenSpecIntensity,
+    out float MainLightBrighterIntensity,
+    out float LumenDiffuseAOIntensity)
+{
+    BaseColor = Texture2DSample(AlbedoMap, AlbedoMapSampler, Parameters.TexCoords[0]).rgb * BaseColorTint.rgb;
+    Specular = 0.5f;
+    Roughness = 0.55f;
+    DeferredStyleData = saturate(ToonSmoothness);
+
+    LightIntensity = 1.0f;
+    LumenSpecIntensity = 0.6f;
+    MainLightBrighterIntensity = saturate(MainLightScale);
+    LumenDiffuseAOIntensity = saturate(LumenDiffuseAOWeight);
+}
+```

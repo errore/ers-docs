@@ -7,9 +7,59 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 更新日志
 
-<Card title="v1.6.2 - 2026-10-12 | Unreal Engine 5.8.3 更新">
+<Card title="v2.0.0 - 2026-12-18 | AI Native 材质系统里程碑更新">
 
 <details open>
+<summary>查看更新详情</summary>
+
+#### ✨ 新功能
+
+##### Agent Native HLSL 材质系统（`.ers.hlsl`）
+
+- 新增单文件 `.ers.hlsl` 声明式材质编译器，零蓝图连线直接生成标准 UE `UMaterial`、`UMaterialFunction` 与 `UMaterialParameterCollection` + Global RT 资产。
+- 跨重建持久化保留全部参数 `ExpressionGUID`，确保下游所有 `Material Instance` 覆盖无损。
+- 编辑器自动监听 `Shaders/ERS/Materials/`（250ms 防抖、非阻塞 Toast 提示），新增控制台命令 `ERS.SyncMaterials` 与 `ERS.SyncMaterial <path>`。
+- 新增无头 CLI Commandlet（`-run=ERSHLSLMaterial`），支持 `-File`、`-All`、`-Compile`、`-Save`、`-Force`、`-StatusOut` 与 `-InstallSkill`，退出码 `0`/`1`。
+- 自动输出机器可读的 `Saved/ERS/HLSLMaterials/environment.json` 与带 `#line` 精确行号映射、架构警告及 VS/PS 指令数统计的 `status.json`。
+
+##### 内置 Agent Skill 与多 IDE 一键安装器
+
+- 插件内置官方 `ers-hlsl-material` Agent Skill（含 `SKILL.md` 及 Forward / Mobile / Deferred / Advanced 模块化模板参考）。
+- 在 `Project Settings → Plugins → Enhanced Rendering Solution` 新增 **Agent Skill** 面板，支持一键 **Install / Update Agent Skill**、**Copy Agent Prompt**、**Open Skill Folder**、首次启动 Toast 引导以及启动自动同步。
+- 支持一键部署至 `.agents/skills`（通用标准：Antigravity、Codex、OpenCode、Cursor、Windsurf、Copilot、Gemini CLI）、`.claude/skills`、`.opencode/skills` 与 `.cursor/skills`（支持项目级或用户全局 `~/`）。
+- 新增控制台命令 `ERS.InstallAgentSkill`。
+
+##### 全管线扩展与辅助库
+
+- 新增 `/ERS/Material/ERSMaterialCommon.ush` 辅助库，封装 `ERS_GetMainLight()`、`ERS_GetLocalLight()`、`ERS_GetMobileLocalLights4()`（Mobile 4 光源 SIMD）、`ERS_SmoothStepBand()`、`ERS_SteppedRamp()`、`ERS_FresnelRim()` 等常用工具。
+- 完整支持 **PC Forward**（`@shading CustomLight` + 独立 `CalcNormal` / `CalcVertex`）、**Mobile Forward**（`SHADING_PATH_MOBILE` SIMD）、**PC Deferred**（`@shading DeferredCustomLight`、`@deferred_style Style1..4` 及 4 个逐像素光照/Lumen 控制引脚）、**PostProcess**（`SceneTextureLookup` 自动节点注入）与 **UI**。
+- 全部 AI Native 能力与修复已跨版本同步覆盖 **UE 5.4、5.5、5.6、5.7 与 UE 5.8**。
+
+---
+
+#### 🔄 引擎代码同步
+
+- 将 UE 5.8 分支的引擎代码同步至 **UE 5.8.4**。
+
+---
+
+#### 🔧 修复
+
+- 修复前向与延迟 ERS HLSL 宏注入问题（自动可靠注入 `ENABLE_CUSTOM_LIGHT_PASS=1` 与 `MATERIAL_SHADINGMODEL_DEFERRED_CUSTOM_LIGHT=1`）。
+
+---
+
+#### 📚 文档
+
+- 新增完整三语 [AI Native 材质系统文档](/zh-cn/ai-native/overview/)，覆盖快速上手、`.ers.hlsl` 语法参考、多管线模板与进阶模式。
+
+</details>
+
+</Card>
+
+<Card title="v1.6.2 - 2026-10-12 | Unreal Engine 5.8.3 更新">
+
+<details>
 <summary>查看更新详情</summary>
 
 #### 🔄 引擎代码同步

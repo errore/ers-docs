@@ -8,9 +8,58 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Journal des modifications
 
-<Card title="v1.6.2 - 2026-10-12 | Mise à jour Unreal Engine 5.8.3">
+<Card title="v2.0.0 - 2026-12-18 | Sortie majeure — Système de matériaux IA Natifs">
 
 <details open>
+<summary>Voir les détails de la mise à jour</summary>
+
+#### ✨ Nouvelles fonctionnalités
+
+##### Système de matériaux HLSL Agent Native (`.ers.hlsl`)
+
+- Ajout d'un compilateur déclaratif `.ers.hlsl` mono-fichier générant des assets UE natifs (`UMaterial`, `UMaterialFunction`, `UMaterialParameterCollection` + Global RT) sans câblage manuel de nœuds.
+- Préservation persistante des `ExpressionGUID` de chaque paramètre afin de ne jamais casser vos `Material Instances`.
+- Surveillance temps réel dans l'éditeur sur `Shaders/ERS/Materials/` (anti-rebond 250 ms, notifications non bloquantes) et commandes `ERS.SyncMaterials` / `ERS.SyncMaterial <path>`.
+- Ajout du Commandlet CLI sans interface (`-run=ERSHLSLMaterial`) prenant en charge `-File`, `-All`, `-Compile`, `-Save`, `-Force`, `-StatusOut` et `-InstallSkill` (code de sortie `0`/`1`).
+- Génération automatique de `Saved/ERS/HLSLMaterials/environment.json` et de diagnostics `status.json` mappés via `#line` avec compteurs d'instructions VS/PS et samplers.
+
+##### Agent Skill intégré et installeur multi-IDE en un clic
+
+- Intégration du skill officiel `ers-hlsl-material` (`SKILL.md` + modèles modulaires Forward / Mobile / Deferred / Avancés).
+- Nouvelle section **Agent Skill** dans `Project Settings → Plugins → Enhanced Rendering Solution` avec **Install / Update Agent Skill**, **Copy Agent Prompt**, **Open Skill Folder**, notification au premier lancement et synchronisation automatique.
+- Déploiement vers `.agents/skills` (standard universel : Antigravity, Codex, OpenCode, Cursor, Windsurf, Copilot, Gemini CLI), `.claude/skills`, `.opencode/skills` et `.cursor/skills` (projet ou global `~/`), plus commande `ERS.InstallAgentSkill`.
+
+##### Couverture multi-pipelines et bibliothèque de helpers
+
+- Nouvelle bibliothèque `/ERS/Material/ERSMaterialCommon.ush` (`ERS_GetMainLight()`, `ERS_GetLocalLight()`, `ERS_GetMobileLocalLights4()`, `ERS_SmoothStepBand()`, `ERS_SteppedRamp()`, `ERS_FresnelRim()`, etc.).
+- Prise en charge complète : **PC Forward**, **Mobile Forward SIMD**, **PC Deferred** (`Style1..4` + 4 broches de contrôle Lumen), **PostProcess** (injection auto de `SceneTextureLookup`) et **UI**.
+- Synchronisé avec compatibilité complète sur **UE 5.4, 5.5, 5.6, 5.7 et UE 5.8**.
+
+---
+
+#### 🔄 Synchronisation du code moteur
+
+- Synchronisation du code de la branche UE 5.8 avec **UE 5.8.4**.
+
+---
+
+#### 🔧 Corrections
+
+- Correction de l'injection de macros ERS HLSL en Forward et Deferred (`ENABLE_CUSTOM_LIGHT_PASS=1` et `MATERIAL_SHADINGMODEL_DEFERRED_CUSTOM_LIGHT=1`).
+
+---
+
+#### 📚 Documentation
+
+- Ajout de la documentation complète trilingue [Matériaux IA Natifs](/fr/ai-native/overview/) (démarrage rapide, syntaxe `.ers.hlsl`, modèles de pipelines et modes avancés).
+
+</details>
+
+</Card>
+
+<Card title="v1.6.2 - 2026-10-12 | Mise à jour Unreal Engine 5.8.3">
+
+<details>
 <summary>Voir les détails de la mise à jour</summary>
 
 #### 🔄 Synchronisation du code moteur

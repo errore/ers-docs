@@ -1,0 +1,229 @@
+---
+title: AI Native 材质系统概览与快速上手
+description: 使用 ERS v2.0 Agent Native HLSL Material System，通过单文件 .ers.hlsl 与内置 Agent Skill 实现零蓝图连线的 AI 闭环材质创作。
+sidebar:
+  order: 1
+  badge:
+    text: v2.0
+    variant: tip
+---
+
+import { Aside, Steps, FileTree, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="什么是 ERS AI Native 材质系统？">
+ERS v2.0 内置 **Agent Native HLSL Material System**：你或你的 AI 编程助手只需编写单个 `.ers.hlsl` 纯文本着色器文件，ERS 就会自动将其编译为标准的虚幻引擎 `UMaterial`、`UMaterialFunction` 以及 `UMaterialParameterCollection` + Global RT 资产——**完全无需手工拖拽蓝图节点连线**。
+</Aside>
+
+## 核心设计理念
+
+- **单一事实来源（Single Source of Truth）**：`.ers.hlsl` 文件天然可阅读、可 Git Diff、可代码审查。请勿手工修改托管资产内部的蓝图节点。
+- **Parameter GUID 持久化保留**：每次重新编译或增量修改 `.ers.hlsl` 时，ERS 会严格保留每个参数的 `ExpressionGUID`，下游所有 `Material Instance` 的参数覆盖、贴图绑定与静态开关均**不会丢失**。
+- **机器可读的 AI 闭环**：自动生成 `environment.json` 供 AI 探测引擎路径与当前渲染管线；编译完成后写入带 `#line` 精确行号映射与指令统计的 `status.json`，支持 AI 自主排查并修复错误，直到编译通过。
+- **全管线与跨版本覆盖**：无缝支持 **PC Forward**、**Mobile Forward（4 光源 SIMD）**、**PC Deferred（Style1..4 + Lumen 引脚）**、**PostProcess** 与 **UI**，完整适配 **UE 5.4 – UE 5.8**。
+
+---
+
+## 1. 快速上手与 Agent Skill 安装
+
+ERS 插件内部直接打包了官方 Agent Skill **`ers-hlsl-material`**（含 `SKILL.md` 及按管线拆分的 `references/` 模板库），让 AI 无需翻阅插件 C++ 源码即可写出一次过编的高质量着色器。
+
+<Steps>
+
+1. **启用 ERS 插件并打开项目设置**
+
+   前往 `Edit → Project Settings → Plugins → Enhanced Rendering Solution`，即可看到 **Agent HLSL Material** 与 **Agent Skill** 两大配置分区。
+
+2. **一键部署内置 Agent Skill（三选一）**
+
+   <Tabs>
+     <TabItem label="编辑器 UI（推荐）">
+       首次启动编辑器时，右下角会弹出非阻塞提示（First-Run Toast），可直接一键安装；也可随时在 `Project Settings → Plugins → Enhanced Rendering Solution → Agent Skill` 中勾选目标目录并点击：
+       - **Install / Update Agent Skill**：将 `SKILL.md` 与 `references/` 部署到勾选目录，并刷新 `environment.json`。
+       - **Copy Agent Prompt**：一键复制包含你本机 `UnrealEditor-Cmd` 路径、`.uproject` 路径、当前渲染管线和 Skill 位置的提示词，直接粘贴给 AI 即可开工。
+       - **Open Skill Folder**：在资源管理器中打开插件自带的 Skill 源目录。
+       - 还可开启 **Auto-Sync Skill on Startup**，在插件升级后自动同步最新版 Skill。
+     </TabItem>
+     <TabItem label="编辑器控制台命令">
+       在 UE 编辑器底部控制台（Output Log / Console）输入：
+       ```text
+       ERS.InstallAgentSkill
+       ```
+       也支持显式指定目标与作用域：
+       ```text
+       ERS.InstallAgentSkill agents claude project
+       ERS.InstallAgentSkill all global
+       ```
+       可选目标：`agents`、`claude`、`opencode`、`cursor`、`all`；可选作用域：`project`（默认，项目根目录）或 `global`（用户家目录 `~/`）。
+     </TabItem>
+     <TabItem label="无头 Commandlet">
+       不打开 UE 编辑器界面，直接在终端部署 Skill 并生成 `environment.json`：
+       ```powershell
+       & "<UE_DIR>/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "<Project>.uproject" -run=ERSHLSLMaterial -InstallSkill -SkillTargets=agents,claude -SkillScope=project -unattended -nop4 -nosplash
+       ```
+     </TabItem>
+   </Tabs>
+
+3. **告诉 AI 你想做什么材质**
+
+   点击 Project Settings 中的 **Copy Agent Prompt** 并粘贴给你的 AI 助手（或直接让支持 Agent Skills 的工具加载 `ers-hlsl-material`），描述你想要的风格化材质效果即可。
+
+</Steps>
+
+### 支持的 AI 编程工具与安装目录
+
+| 目标选项 | 安装目录（项目根或 `~/`） | 适用的 AI 编程工具 |
+|---|---|---|
+| `agents`（默认勾选） | `.agents/skills/ers-hlsl-material/` | **通用标准**：Antigravity、Codex、OpenCode、Cursor、Windsurf、GitHub Copilot、Gemini CLI |
+| `claude` | `.claude/skills/ers-hlsl-material/` | Claude Code |
+| `opencode` | `.opencode/skills/ers-hlsl-material/` | OpenCode |
+| `cursor` | `.cursor/skills/ers-hlsl-material/` | Cursor |
+
+---
+
+## 2. AI Agent 闭环工作流
+
+ERS 的典型目录结构如下：
+
+<FileTree>
+
+- YourUEProject/
+  - .agents/skills/ers-hlsl-material/
+    - SKILL.md
+    - references/
+  - Shaders/ERS/Materials/
+    - **M_StylizedToon.ers.hlsl**  ← AI 或开发者编写的材质源码
+    - MyShared.ush                 ← 普通公共头文件（不含 @ers-material）
+  - Saved/ERS/HLSLMaterials/
+    - **environment.json**         ← 自动生成的环境元数据
+    - **status.json**              ← 汇总编译状态、错误与性能统计
+    - items/
+      - Shaders_ERS_Materials_M_StylizedToon_ers_hlsl.json
+
+</FileTree>
+
+### 第 0 步：通过 `environment.json` 自动探测环境
+
+每当 Unreal Editor 或 `ERSHLSLMaterial` Commandlet 运行时，ERS 都会自动刷新 `<ProjectDir>/Saved/ERS/HLSLMaterials/environment.json`：
+
+```json
+{
+  "schema_version": 1,
+  "plugin_version": "2.0.0",
+  "engine_version": "5.8.3-...",
+  "engine_dir": "D:/UE_5.8",
+  "editor_cmd_path": "D:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe",
+  "project_file": "D:/MyGame/MyGame.uproject",
+  "render_path": "Forward",
+  "substrate_enabled": false,
+  "hlsl_source_dir": "Shaders/ERS/Materials",
+  "default_asset_root": "/Game/ERS_Materials",
+  "plugin_skill_source_dir": ".../Plugins/ERS/Resources/AgentSkills/ers-hlsl-material",
+  "installed_skill_paths": ["D:/MyGame/.agents/skills/ers-hlsl-material"]
+}
+```
+
+AI 读取此文件后即可直接获知引擎路径、当前渲染管线（`Forward` 或 `Deferred`）以及是否误开了 `Substrate`，无需任何猜测。
+
+### 第 1 步：编写 `.ers.hlsl` 并触发同步编译
+
+你可以选择以下任意一种工作流：
+
+#### 模式 A：编辑器实时热重载（Editor Open）
+
+开启编辑器时，ERS 默认监听 `Shaders/ERS/Materials/`（防抖 `0.25s`，非阻塞 Toast 通知）。每当你或 AI 保存 `.ers.hlsl` 文件，ERS 会在 1–3 秒内自动重建资产、编译着色器、保存 `.uasset` 并刷新 `status.json`。
+
+也可在编辑器控制台手动强制同步：
+- `ERS.SyncMaterials` — 强制同步监听目录下的全部 `.ers.hlsl` 文件
+- `ERS.SyncMaterial <RelativeOrFullPath>` — 强制同步单个文件
+
+#### 模式 B：无头 CLI Commandlet（Headless / CI / 纯终端 Agent）
+
+无需打开 UE 编辑器 GUI，AI 可直接调用 `UnrealEditor-Cmd.exe` 完成单文件或多文件编译保存：
+
+```powershell
+& "<UE_DIR>/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "<Project>.uproject" `
+  -run=ERSHLSLMaterial `
+  -File="Shaders/ERS/Materials/M_StylizedToon.ers.hlsl" `
+  -Compile -Save -unattended -nop4 -nosplash -ddc=InstalledNoZenLocalFallback
+```
+
+常用参数说明：
+
+| 参数 | 说明 |
+|---|---|
+| `-File="<path1>,<path2>"` | 同步指定 `.ers.hlsl` 文件（支持逗号/分号分隔，也可多次传入 `-File=`） |
+| `-All` | 同步监听目录下的全部 `.ers.hlsl` 文件（未传 `-File` 时默认启用） |
+| `-Compile` | 触发真实着色器编译，并收集指令数/采样器统计与 DXC/FXC 编译报错 |
+| `-Save` | 编译成功后自动保存生成的 `.uasset` 包 |
+| `-Force` | 忽略源码哈希缓存，强制重建材质图 |
+| `-StatusOut="<path>"` | 自定义汇总诊断 JSON 的输出路径 |
+| `-InstallSkill` | 部署内置 Agent Skill（可配合 `-SkillTargets=...` 与 `-SkillScope=project\|global`） |
+
+进程退出码：`0` 表示全部成功，`1` 表示存在解析或编译错误。
+
+### 第 2 步：读取 `status.json` 诊断并自主修复
+
+每次同步后，ERS 会原子写入 `Saved/ERS/HLSLMaterials/status.json` 及单文件报告 `Saved/ERS/HLSLMaterials/items/<SafeName>.json`：
+
+```json
+{
+  "source_file": "Shaders/ERS/Materials/M_StylizedToon.ers.hlsl",
+  "asset_path": "/Game/ERS_Materials/M_StylizedToon",
+  "mode": "material",
+  "state": "succeeded",
+  "saved": true,
+  "duration_ms": 242.5,
+  "parse_warnings": [],
+  "errors": [],
+  "stats": {
+    "base_pass_vs_instructions": 46,
+    "base_pass_ps_instructions": 74,
+    "samplers": 2,
+    "pixel_texture_samples": 2,
+    "vertex_texture_samples": 0
+  }
+}
+```
+
+- `state` 取值：`"succeeded"` | `"parse_error"` | `"compile_error"` | `"compiling"`。
+- `errors[]`：包含 `{ "stage", "file", "line", "column", "message", "raw" }`，其中 `line` 通过 `#line` 自动精确映射回你的 `.ers.hlsl` 源码行号。
+- `parse_warnings[]`：架构级提前告警（例如 CustomLight 未分离 `CalcNormal`、Deferred 误用 `Metallic` 引脚或未关闭 Substrate 等）。
+
+---
+
+## 3. Project Settings 配置参考
+
+在 `Edit → Project Settings → Plugins → Enhanced Rendering Solution` 下可调整以下默认值：
+
+| 分区 | 设置项 | 默认值 | 说明 |
+|---|---|---|---|
+| Agent HLSL Material | `Enable Auto Sync` | `true` | 编辑器开启时自动监听 `.ers.hlsl` 变动 |
+| Agent HLSL Material | `Source Directory` | `Shaders/ERS/Materials` | 监听的源码目录（相对于项目根目录） |
+| Agent HLSL Material | `Default Asset Root` | `/Game/ERS_Materials` | 省略 `@asset` 时的默认生成资产路径前缀 |
+| Agent HLSL Material | `Auto Save Generated Assets` | `true` | 编译成功后自动保存 `.uasset` |
+| Agent HLSL Material | `Show Non-Blocking Toast Notifications` | `true` | 编译状态右下角非阻塞提示 |
+| Agent HLSL Material | `File Change Debounce (Seconds)` | `0.25` | 文件保存防抖时间（`0.05`–`2.0` 秒） |
+| Agent Skill | `Auto-Sync Skill on Startup` | `false` | 编辑器启动或插件升级时自动同步 Skill |
+| Agent Skill | `Install to User Global Home (~/)` | `false` | 勾选后安装到用户全局目录而非当前项目 |
+
+---
+
+## 下一步
+
+<CardGrid>
+  <LinkCard
+    title=".ers.hlsl 语法与指令完整参考"
+    description="掌握全部 Header 指令、@param 参数声明、入口函数与避坑清单。"
+    href="/zh-cn/ai-native/syntax-reference/"
+  />
+  <LinkCard
+    title="多渲染管线指南与模板"
+    description="PC Forward、Mobile Forward SIMD 与 PC Deferred 完整实战模板。"
+    href="/zh-cn/ai-native/pipelines-guide/"
+  />
+  <LinkCard
+    title="进阶模式：Function / MPC+RT / 后处理"
+    description="编写可复用材质函数、全局 RenderTarget 集合与 PostProcess 着色器。"
+    href="/zh-cn/ai-native/advanced-modes/"
+  />
+</CardGrid>

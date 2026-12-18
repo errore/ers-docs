@@ -4,9 +4,17 @@ sidebar:
   order: 2
 ---
 
-import { LinkCard } from '@astrojs/starlight/components';
-import { FileTree } from '@astrojs/starlight/components';
+import { Aside, LinkCard, FileTree } from '@astrojs/starlight/components';
 
+<Aside type="tip" title="Recommandé : ERS v2.0 intègre le système natif .ers.hlsl IA Natif">
+Depuis **ERS v2.0**, ERS intègre nativement un compilateur `.ers.hlsl` complet pour les matériaux, MaterialFunctions et MPC + Global RT (rechargement à chaud, préservation des GUIDs et Agent Skill intégré) — **le plugin tiers `HLSLMaterial` n'est plus nécessaire**. Ce guide reste disponible pour les projets existants et les nœuds `Custom`.
+</Aside>
+
+<LinkCard
+    title="Découvrir le système de matériaux IA Natifs intégré (v2.0)"
+    description="Workflow .ers.hlsl natif pour PC Forward, Mobile SIMD, PC Deferred et PostProcess."
+    href="/fr/ai-native/overview/"
+/>
 
 ## Utilisation du plugin HLSL
 

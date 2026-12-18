@@ -1,6 +1,9 @@
 ---
 import "../styles/global.css";
+import "@fontsource-variable/jetbrains-mono";
 import "flag-icons/css/flag-icons.min.css";
+import AiShaderWorkshop from "../components/AiShaderWorkshop";
+import AiNativeBento from "../components/AiNativeBento.astro";
 
 let lang = Astro.currentLocale || 'en';
 lang = lang.toLowerCase();
@@ -12,9 +15,6 @@ const languages = [
   { code: 'zh-cn', label: '中文', flag: 'cn' },
 ];
 const otherLangs = languages.filter(l => l.code !== lang);
-
-const deferredSectionTitle = t("landing.deferredSectionTitle");
-const forwardSectionTitle = t("landing.forwardSectionTitle");
 ---
 
 <html lang={lang}>
@@ -23,12 +23,13 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={t("landing.description")} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body class="bg-[#F4F4EF] text-[#1a1a1a] overflow-x-hidden">
     <header class="fixed top-0 z-50 w-full h-17 px-5 md:px-20 bg-[#F4F4EF]/85 backdrop-blur-lg border-b border-[#E0DFD6]">
       <div class="flex justify-between items-center h-full max-w-7xl mx-auto">
-        <a href="/" class="flex items-center">
-          <svg viewBox="0 0 850 284" class="h-8 w-auto">
+        <a href={lang === 'en' ? '/' : `/${lang}/`} class="flex items-center">
+          <svg viewBox="0 0 850 284" class="h-8 w-auto" aria-label="ERS">
             <g>
               <path d="M461.539,74.545l104.592,-0l0,29.849l-104.801,0l-0,178.939l74.686,0l0,-104.394l30.116,0l0,104.394l74.686,0l0,-195.179l-0.01,0c-0.704,-48.739 -40.452,-88.044 -89.419,-88.153l0,-0.001l-0.201,0l-0.009,-0l0,0l-89.639,0l0,74.545Z" style="fill:#1a1a1a;"/>
               <path d="M670.513,283.333l89.429,0c49.506,0 89.639,-40.057 89.639,-89.47l-0,-0.002l0,-89.465l-89.025,0l-0.034,-0l-0.37,-0.001l0,-29.85l89.848,0l0,-74.545l-89.848,0c-49.506,0 -89.639,40.057 -89.639,89.47c-0,0 -0,89.47 -0,89.47l89.429,0l0,29.849l-89.429,0l0,74.545Z" style="fill:#1a1a1a;"/>
@@ -38,18 +39,22 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
             </g>
           </svg>
         </a>
-        
-        <nav class="hidden xl:flex items-center gap-3">
-          <button id="nav-features" class="px-4 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
+
+        <nav class="hidden xl:flex items-center gap-2">
+          <button id="nav-ai-native" class="px-3.5 py-1.5 text-sm font-medium rounded-full bg-[#1a1a1a]/6 hover:bg-[#1a1a1a]/12 transition-colors text-[#1a1a1a] cursor-pointer inline-flex items-center gap-2">
+            <span>{t("landing.navAiNative")}</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-[#B94747] text-white leading-none">2.0</span>
+          </button>
+          <button id="nav-features" class="px-3.5 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
             {t("landing.featuresTitle")}
           </button>
-          <button id="nav-deferred" class="px-4 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
+          <button id="nav-deferred" class="px-3.5 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
             {t("landing.navDeferred")}
           </button>
-          <button id="nav-forward" class="px-4 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
+          <button id="nav-forward" class="px-3.5 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
             {t("landing.navForward")}
           </button>
-          <button id="nav-mobile" class="px-4 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
+          <button id="nav-mobile" class="px-3.5 py-2 text-sm font-normal hover:font-medium rounded-full transition-colors text-[#1a1a1a] cursor-pointer">
             {t("landing.navMobile")}
           </button>
         </nav>
@@ -76,7 +81,7 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
           <div class="relative" id="lang-switcher-container">
             <button
               id="lang-switcher"
-              class="flex items-center gap-2 px-2 md:px-3 py-1.5 text-sm text-[#7F7F7F] hover:text-[#1a1a1a] hover:bg-[#1a1a1a]/5 rounded-full transition-colors"
+              class="flex items-center gap-2 px-2 md:px-3 py-1.5 text-sm text-[#7F7F7F] hover:text-[#1a1a1a] hover:bg-[#1a1a1a]/5 rounded-full transition-colors cursor-pointer"
               aria-label="Switch language"
             >
               <svg viewBox="0 0 16 16" class="w-4 h-4" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
@@ -97,7 +102,7 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
           </div>
           <button
             id="header-cta"
-            class="px-4 md:px-5 py-2 h-9 text-sm rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-colors whitespace-nowrap"
+            class="px-4 md:px-5 py-2 h-9 text-sm rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-colors whitespace-nowrap cursor-pointer"
           >
             {t("landing.gettingStarted")}
           </button>
@@ -106,99 +111,203 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
     </header>
 
     <main class="pt-[68px]">
-      <section class="hero relative min-h-[calc(100vh-68px)] flex items-center">
+      <!-- HERO SECTION -->
+      <section class="hero ers-hero-grid relative min-h-[calc(100vh-68px)] flex items-center py-14 lg:py-0">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
-          <div class="flex flex-col-reverse lg:flex-row items-center justify-between gap-10 lg:gap-20">
+          <div class="flex flex-col-reverse lg:flex-row items-center justify-between gap-12 lg:gap-16">
             <div class="text-left max-w-xl">
-              <h1 class="text-[40px] md:text-[48px] font-semibold mb-6 text-[#000000F2] leading-[1.2]" style="font-family: Georgia, 'Times New Roman', serif;">
+              <!-- Release Pill Badge -->
+              <a
+                href={`/${lang}/ai-native/overview/`}
+                class="inline-flex items-center gap-2.5 px-4 py-1.5 mb-6 rounded-full bg-white/90 border border-[#DCDCD2] shadow-xs hover:border-[#1a1a1a]/30 transition-colors"
+              >
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-[#B94747]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#16a34a]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#4646b9]"></span>
+                </span>
+                <span class="text-xs sm:text-sm font-medium text-[#1a1a1a]">{t("landing.heroBadge")}</span>
+                <svg class="w-3.5 h-3.5 text-[#7F7F7F]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+              </a>
+
+              <h1 class="text-[38px] sm:text-[46px] md:text-[52px] font-semibold mb-6 text-[#000000F2] leading-[1.15] tracking-tight" style="font-family: Georgia, 'Times New Roman', serif;">
                 {t("landing.title")}
               </h1>
-              <p class="text-base md:text-lg text-[#7F7F7F] mb-8 leading-[1.6]">
+              <p class="text-base md:text-lg text-[#5C5B57] mb-8 leading-[1.68]">
                 {t("landing.description")}
               </p>
-              <div class="flex gap-4 flex-col sm:flex-row">
-                <button
-                  id="hero-primary-btn"
-                  class="px-8 py-3 h-[52px] text-base rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-all hover:scale-105 font-medium"
+
+              <div class="flex gap-3.5 flex-col sm:flex-row mb-8">
+                <a
+                  href={`/${lang}/ai-native/overview/`}
+                  class="px-8 py-3 h-[52px] text-base rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-all hover:scale-[1.02] font-medium inline-flex items-center justify-center gap-2"
                 >
-                  {t("landing.gettingStarted")}
-                </button>
+                  <span>{t("landing.tryAiNative")}</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                  </svg>
+                </a>
                 <button
                   id="hero-secondary-btn"
-                  class="px-8 py-3 h-[52px] text-base rounded-full border border-[#1a1a1a]/20 text-[#1a1a1a] hover:bg-[#1a1a1a]/5 transition-colors font-medium"
+                  class="px-8 py-3 h-[52px] text-base rounded-full border border-[#1a1a1a]/20 bg-white/60 text-[#1a1a1a] hover:bg-white transition-colors font-medium cursor-pointer"
                 >
                   {t("landing.learnMore")}
                 </button>
               </div>
+
+              <!-- Subtle Trust & Compatibility Strip -->
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#656565] font-mono">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>
+                  {t("landing.heroTrust1")}
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#4646b9]"></span>
+                  {t("landing.heroTrust2")}
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#B94747]"></span>
+                  {t("landing.heroTrust3")}
+                </span>
+              </div>
             </div>
-            
-            <div class="w-full max-w-md lg:max-w-lg">
-              <svg viewBox="0 0 850 284" class="w-full h-auto">
-                <g>
-                  <path d="M461.539,74.545l104.592,-0l0,29.849l-104.801,0l-0,178.939l74.686,0l0,-104.394l30.116,0l0,104.394l74.686,0l0,-195.179l-0.01,0c-0.704,-48.739 -40.452,-88.044 -89.419,-88.153l0,-0.001l-0.201,0l-0.009,-0l0,0l-89.639,0l0,74.545Z" style="fill:#1a1a1a;"/>
-                  <path d="M670.513,283.333l89.429,0c49.506,0 89.639,-40.057 89.639,-89.47l-0,-0.002l0,-89.465l-89.025,0l-0.034,-0l-0.37,-0.001l0,-29.85l89.848,0l0,-74.545l-89.848,0c-49.506,0 -89.639,40.057 -89.639,89.47c-0,0 -0,89.47 -0,89.47l89.429,0l0,29.849l-89.429,0l0,74.545Z" style="fill:#1a1a1a;"/>
-                  <rect x="0" y="208.789" width="430.95" height="74.545" style="fill:#4646b9;"/>
-                  <rect x="-0" y="104.394" width="431.423" height="74.545" style="fill:#16a34a;"/>
-                  <rect x="0.474" y="-0" width="430.95" height="74.545" style="fill:#B94747;"/>
-                </g>
-              </svg>
+
+            <!-- Hero Right: Iconic ERS RGB Mark + Editorial Agent Closed-Loop Card -->
+            <div class="w-full max-w-md lg:max-w-lg flex flex-col items-center gap-6">
+              <div class="w-full px-4 sm:px-6">
+                <svg viewBox="0 0 850 284" class="w-full h-auto drop-shadow-[0_12px_28px_rgba(26,26,26,0.08)]" aria-label="ERS Logo">
+                  <g>
+                    <path d="M461.539,74.545l104.592,-0l0,29.849l-104.801,0l-0,178.939l74.686,0l0,-104.394l30.116,0l0,104.394l74.686,0l0,-195.179l-0.01,0c-0.704,-48.739 -40.452,-88.044 -89.419,-88.153l0,-0.001l-0.201,0l-0.009,-0l0,0l-89.639,0l0,74.545Z" style="fill:#1a1a1a;"/>
+                    <path d="M670.513,283.333l89.429,0c49.506,0 89.639,-40.057 89.639,-89.47l-0,-0.002l0,-89.465l-89.025,0l-0.034,-0l-0.37,-0.001l0,-29.85l89.848,0l0,-74.545l-89.848,0c-49.506,0 -89.639,40.057 -89.639,89.47c-0,0 -0,89.47 -0,89.47l89.429,0l0,29.849l-89.429,0l0,74.545Z" style="fill:#1a1a1a;"/>
+                    <rect x="0" y="208.789" width="430.95" height="74.545" style="fill:#4646b9;"/>
+                    <rect x="-0" y="104.394" width="431.423" height="74.545" style="fill:#16a34a;"/>
+                    <rect x="0.474" y="-0" width="430.95" height="74.545" style="fill:#B94747;"/>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Editorial AI Loop Mini Card -->
+              <div class="w-full rounded-2xl bg-[#161514] text-[#F4F4EF] border border-[#2C2A27] p-4 sm:p-5 shadow-[0_18px_50px_rgba(26,26,26,0.14)]">
+                <div class="flex items-center justify-between text-[11px] font-mono text-[#9E9B93] mb-3">
+                  <span class="inline-flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-[#16a34a] animate-pulse"></span>
+                    <span>{t("landing.heroLoopLabel")}</span>
+                  </span>
+                  <span class="text-[#86EFAC]">UE 5.4 – 5.8 · Live</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div class="rounded-xl bg-[#201E1C] border border-[#302D29] p-2.5">
+                    <div class="text-[#E06C75] font-semibold mb-1">01</div>
+                    <div class="text-[#E7E4DC] leading-snug">{t("landing.heroLoopStep1")}</div>
+                  </div>
+                  <div class="rounded-xl bg-[#201E1C] border border-[#302D29] p-2.5">
+                    <div class="text-[#61AFEF] font-semibold mb-1">02</div>
+                    <div class="text-[#E7E4DC] leading-snug">{t("landing.heroLoopStep2")}</div>
+                  </div>
+                  <div class="rounded-xl bg-[#201E1C] border border-[#302D29] p-2.5">
+                    <div class="text-[#98C379] font-semibold mb-1">03</div>
+                    <div class="text-[#E7E4DC] leading-snug">{t("landing.heroLoopStep3")}</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          
-          <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-[#7F7F7F] animate-bounce cursor-pointer" id="scroll-indicator">
-            <span class="text-sm">{t("landing.scrollDown")}</span>
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+          <div class="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 flex-col items-center gap-1.5 text-[#7F7F7F] animate-bounce cursor-pointer" id="scroll-indicator">
+            <span class="text-xs font-medium">{t("landing.scrollDown")}</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
             </svg>
           </div>
         </div>
       </section>
 
-      <section id="features" class="py-20 md:py-32 bg-white">
+      <!-- FLAGSHIP SECTION: AI NATIVE INTERACTIVE SHADER WORKSHOP -->
+      <section id="ai-native" class="py-14 md:py-20 bg-white border-y border-[#E0DFD6] scroll-mt-14">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
-          <h2 class="text-[32px] md:text-[40px] font-semibold text-center mb-16 text-[#1a1a1a]" style="font-family: Georgia, 'Times New Roman', serif;">
+          <div class="max-w-3xl mx-auto text-center mb-8 md:mb-10">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4F4EF] border border-[#E0DFD6] text-[11px] font-mono tracking-wider text-[#656565] mb-3">
+              <span class="w-2 h-2 rounded-full bg-[#B94747]"></span>
+              <span>{t("landing.aiSectionEyebrow")}</span>
+            </div>
+            <h2 class="text-[28px] sm:text-[34px] md:text-[38px] font-semibold text-[#1a1a1a] leading-[1.2] mb-3" style="font-family: Georgia, 'Times New Roman', serif;">
+              {t("landing.aiSectionTitle")}
+            </h2>
+            <p class="text-sm sm:text-base text-[#656565] leading-relaxed">
+              {t("landing.aiSectionSubtitle")}
+            </p>
+          </div>
+
+          <!-- Interactive React + Three.js AI Shader Workshop -->
+          <AiShaderWorkshop client:visible lang={lang} />
+
+          <!-- 4 Pillars + Legacy vs AI Native Comparison + Ecosystem Strip -->
+          <AiNativeBento lang={lang} />
+        </div>
+      </section>
+
+      <!-- QUICK OVERVIEW: 4-CARD GRID -->
+      <section id="features" class="py-20 md:py-28 bg-[#F4F4EF]">
+        <div class="container mx-auto px-5 md:px-20 max-w-7xl">
+          <h2 class="text-[32px] md:text-[40px] font-semibold text-center mb-14 text-[#1a1a1a]" style="font-family: Georgia, 'Times New Roman', serif;">
             {t("landing.featuresTitle")}
           </h2>
-          
-          <div class="grid md:grid-cols-3 gap-6 md:gap-8">
-            <div class="feature-card group p-6 md:p-8 rounded-2xl bg-[#F4F4EF] border border-[#E0DFD6] hover:border-[#B94747]/30 hover:shadow-lg transition-all duration-300">
-              <div class="w-12 h-12 mb-4 rounded-xl bg-[#B94747]/10 flex items-center justify-center">
-                <svg class="w-6 h-6 text-[#B94747]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+
+          <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-6">
+            <div class="feature-card group p-6 md:p-7 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#B94747]/40 hover:shadow-lg transition-all duration-300">
+              <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 rounded-xl bg-[#B94747]/10 flex items-center justify-center">
+                  <svg class="w-6 h-6 text-[#B94747]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
+                  </svg>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#B94747] text-white">v2.0</span>
+              </div>
+              <h3 class="text-lg font-semibold mb-2 text-[#1a1a1a]">{t("landing.aiFeatureTitle")}</h3>
+              <p class="text-[#656565] text-sm leading-relaxed">{t("landing.aiFeatureDesc")}</p>
+            </div>
+
+            <div class="feature-card group p-6 md:p-7 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#1a1a1a]/30 hover:shadow-lg transition-all duration-300">
+              <div class="w-12 h-12 mb-4 rounded-xl bg-[#1a1a1a]/8 flex items-center justify-center">
+                <svg class="w-6 h-6 text-[#1a1a1a]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                 </svg>
               </div>
-              <h3 class="text-xl font-semibold mb-2 text-[#1a1a1a]">{t("landing.plugAndPlayTitle")}</h3>
-              <p class="text-[#656565] text-sm leading-relaxed text-justify">{t("landing.plugAndPlayDesc")}</p>
+              <h3 class="text-lg font-semibold mb-2 text-[#1a1a1a]">{t("landing.plugAndPlayTitle")}</h3>
+              <p class="text-[#656565] text-sm leading-relaxed">{t("landing.plugAndPlayDesc")}</p>
             </div>
 
-            <div class="feature-card group p-6 md:p-8 rounded-2xl bg-[#F4F4EF] border border-[#E0DFD6] hover:border-[#16a34a]/30 hover:shadow-lg transition-all duration-300">
+            <div class="feature-card group p-6 md:p-7 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#16a34a]/40 hover:shadow-lg transition-all duration-300">
               <div class="w-12 h-12 mb-4 rounded-xl bg-[#16a34a]/10 flex items-center justify-center">
                 <svg class="w-6 h-6 text-[#16a34a]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
                 </svg>
               </div>
-              <h3 class="text-xl font-semibold mb-2 text-[#1a1a1a]">{t("landing.deferredTitle")}</h3>
-              <p class="text-[#656565] text-sm leading-relaxed text-justify">{t("landing.deferredDesc")}</p>
+              <h3 class="text-lg font-semibold mb-2 text-[#1a1a1a]">{t("landing.deferredTitle")}</h3>
+              <p class="text-[#656565] text-sm leading-relaxed">{t("landing.deferredDesc")}</p>
             </div>
 
-            <div class="feature-card group p-6 md:p-8 rounded-2xl bg-[#F4F4EF] border border-[#E0DFD6] hover:border-[#4646B9]/30 hover:shadow-lg transition-all duration-300">
+            <div class="feature-card group p-6 md:p-7 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#4646B9]/40 hover:shadow-lg transition-all duration-300">
               <div class="w-12 h-12 mb-4 rounded-xl bg-[#4646B9]/10 flex items-center justify-center">
                 <svg class="w-6 h-6 text-[#4646B9]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
                 </svg>
               </div>
-              <h3 class="text-xl font-semibold mb-2 text-[#1a1a1a]">{t("landing.forwardTitle")}</h3>
-              <p class="text-[#656565] text-sm leading-relaxed text-justify">{t("landing.forwardDesc")}</p>
+              <h3 class="text-lg font-semibold mb-2 text-[#1a1a1a]">{t("landing.forwardTitle")}</h3>
+              <p class="text-[#656565] text-sm leading-relaxed">{t("landing.forwardDesc")}</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="py-20 md:py-32 bg-[#F0EFE7]">
+      <!-- DEFERRED RENDERING SECTION -->
+      <section id="deferred" class="py-20 md:py-32 bg-[#F0EFE7]">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
           <div class="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
             <div class="lg:w-1/2">
-              <div class="w-full h-48 md:h-64 lg:h-72 rounded-2xl overflow-hidden shadow-lg">
+              <div class="w-full h-52 md:h-68 lg:h-76 rounded-2xl overflow-hidden shadow-lg">
                 <img src="https://res.errore.ink/ers/ers_deferred.png" alt="Deferred Rendering" class="w-full h-full object-cover" />
               </div>
             </div>
@@ -211,45 +320,53 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
               </p>
               <ul class="space-y-3">
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#16a34a]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#16a34a] shrink-0"></span>
                   <span>{t("landing.deferredFeature1")}</span>
                 </li>
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#16a34a]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#16a34a] shrink-0"></span>
                   <span>{t("landing.deferredFeature2")}</span>
                 </li>
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#16a34a]"></span>
-                  <span>{t("landing.deferredFeature3")} <span class="text-xs bg-[#16a34a] text-white px-2 py-0.5 rounded-full ml-1">{t("landing.deferredFeature3New")}</span></span>
+                  <span class="w-2 h-2 rounded-full bg-[#16a34a] shrink-0"></span>
+                  <span>{t("landing.deferredFeature3")} <span class="text-xs bg-[#16a34a] text-white px-2 py-0.5 rounded-full ml-1 font-mono">{t("landing.deferredFeature3New")}</span></span>
                 </li>
               </ul>
-              <div class="mt-8 p-6 rounded-2xl bg-[#F4F4EF] border border-[#E0DFD6]">
+
+              <div class="mt-6 p-3.5 rounded-xl bg-[#161514] text-[#D8D5CD] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span class="text-[#98C379]">{t("landing.deferredAiTag")}</span>
+                <a href={`/${lang}/ai-native/pipelines-guide/#pc-deferred`} class="text-[#F4F4EF] hover:text-[#E5C07B] underline underline-offset-4">
+                  {t("landing.viewAiGuide")} →
+                </a>
+              </div>
+
+              <div class="mt-6 p-6 rounded-2xl bg-[#F4F4EF] border border-[#E0DFD6]">
                 <h3 class="text-lg font-semibold mb-3 text-[#1a1a1a]">{t("landing.deferredStylesTitle")}</h3>
                 <p class="text-[#656565] text-sm mb-4">{t("landing.deferredStylesDesc")}</p>
                 <div class="space-y-3">
                   <div class="flex items-start gap-3">
-                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5">Style 1</span>
+                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5 shrink-0">Style 1</span>
                     <div>
                       <span class="text-sm font-medium text-[#1a1a1a]">{t("landing.style1Name")}</span>
                       <p class="text-xs text-[#656565]">{t("landing.style1Desc")}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-3">
-                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5">Style 2</span>
+                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5 shrink-0">Style 2</span>
                     <div>
                       <span class="text-sm font-medium text-[#1a1a1a]">{t("landing.style2Name")}</span>
                       <p class="text-xs text-[#656565]">{t("landing.style2Desc")}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-3">
-                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5">Style 3</span>
+                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5 shrink-0">Style 3</span>
                     <div>
                       <span class="text-sm font-medium text-[#1a1a1a]">{t("landing.style3Name")}</span>
                       <p class="text-xs text-[#656565]">{t("landing.style3Desc")}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-3">
-                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5">Style 4</span>
+                    <span class="text-xs bg-[#1a1a1a] text-white px-2 py-0.5 rounded font-medium mt-0.5 shrink-0">Style 4</span>
                     <div>
                       <span class="text-sm font-medium text-[#1a1a1a]">{t("landing.style4Name")}</span>
                       <p class="text-xs text-[#656565]">{t("landing.style4Desc")}</p>
@@ -266,11 +383,12 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
         </div>
       </section>
 
-      <section class="py-20 md:py-32 bg-white">
+      <!-- FORWARD RENDERING SECTION -->
+      <section id="forward" class="py-20 md:py-32 bg-white">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
           <div class="flex flex-col lg:flex-row-reverse items-center gap-10 lg:gap-16">
             <div class="lg:w-1/2">
-              <div class="w-full h-48 md:h-64 lg:h-72 rounded-2xl overflow-hidden shadow-lg">
+              <div class="w-full h-52 md:h-68 lg:h-76 rounded-2xl overflow-hidden shadow-lg">
                 <img src="https://res.errore.ink/ers/ers_forward.png" alt="Forward Rendering" class="w-full h-full object-cover" />
               </div>
             </div>
@@ -283,23 +401,31 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
               </p>
               <ul class="space-y-3">
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#4646B9]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#4646B9] shrink-0"></span>
                   <span>{t("landing.forwardFeature1")}</span>
                 </li>
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#4646B9]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#4646B9] shrink-0"></span>
                   <span>{t("landing.forwardFeature2")}</span>
                 </li>
                 <li class="flex items-center gap-3 text-[#1a1a1a]">
-                  <span class="w-2 h-2 rounded-full bg-[#4646B9]"></span>
+                  <span class="w-2 h-2 rounded-full bg-[#4646B9] shrink-0"></span>
                   <span>{t("landing.forwardFeature3")}</span>
                 </li>
               </ul>
+
+              <div class="mt-6 p-3.5 rounded-xl bg-[#161514] text-[#D8D5CD] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span class="text-[#61AFEF]">{t("landing.forwardAiTag")}</span>
+                <a href={`/${lang}/ai-native/pipelines-guide/#pc-forward`} class="text-[#F4F4EF] hover:text-[#E5C07B] underline underline-offset-4">
+                  {t("landing.viewAiGuide")} →
+                </a>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
+      <!-- MOBILE RENDERING SECTION -->
       <section id="mobile" class="py-20 md:py-32 bg-[#F0EFE7]">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
           <div class="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
@@ -313,7 +439,15 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
               <p class="text-[#656565] text-base leading-relaxed mb-6">
                 {t("landing.mobileDesc")}
               </p>
-              <p class="text-[#7F7F7F] text-sm mb-6">
+
+              <div class="mb-6 p-3.5 rounded-xl bg-[#161514] text-[#D8D5CD] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span class="text-[#E5C07B]">{t("landing.mobileAiTag")}</span>
+                <a href={`/${lang}/ai-native/pipelines-guide/#mobile-forward`} class="text-[#F4F4EF] hover:text-[#E5C07B] underline underline-offset-4">
+                  {t("landing.viewAiGuide")} →
+                </a>
+              </div>
+
+              <p class="text-[#7F7F7F] text-sm mb-4">
                 {t("landing.mobileDownloadHint")}
               </p>
               <div class="flex flex-wrap gap-4 mb-8">
@@ -339,6 +473,7 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
         </div>
       </section>
 
+      <!-- FAQ SECTION -->
       <section id="faq" class="py-20 md:py-32 bg-white">
         <div class="container mx-auto px-5 md:px-20 max-w-7xl">
           <div class="flex flex-col md:flex-row gap-10 md:gap-20">
@@ -347,89 +482,60 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
                 {t("landing.faqTitle")}
               </h2>
             </div>
-            
+
             <div class="md:w-2/3">
               <div class="flex flex-col gap-4">
-                <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
-                  <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center cursor-pointer">
-                    <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t("landing.faqQ1")}</span>
-                    <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                  </button>
-                  <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
-                    <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565]">{t("landing.faqA1")}</p>
+                {[
+                  ["landing.faqQ6", "landing.faqA6"],
+                  ["landing.faqQ7", "landing.faqA7"],
+                  ["landing.faqQ1", "landing.faqA1"],
+                  ["landing.faqQ2", "landing.faqA2"],
+                  ["landing.faqQ3", "landing.faqA3"],
+                  ["landing.faqQ4", "landing.faqA4"],
+                  ["landing.faqQ5", "landing.faqA5"],
+                ].map(([qKey, aKey]) => (
+                  <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
+                    <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center gap-4 cursor-pointer">
+                      <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t(qKey as any)}</span>
+                      <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                      </svg>
+                    </button>
+                    <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
+                      <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565] leading-relaxed">{t(aKey as any)}</p>
+                    </div>
                   </div>
-                </div>
-
-                <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
-                  <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center cursor-pointer">
-                    <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t("landing.faqQ2")}</span>
-                    <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                  </button>
-                  <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
-                    <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565]">{t("landing.faqA2")}</p>
-                  </div>
-                </div>
-
-                <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
-                  <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center cursor-pointer">
-                    <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t("landing.faqQ3")}</span>
-                    <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                  </button>
-                  <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
-                    <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565]">{t("landing.faqA3")}</p>
-                  </div>
-                </div>
-
-                <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
-                  <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center cursor-pointer">
-                    <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t("landing.faqQ4")}</span>
-                    <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                  </button>
-                  <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
-                    <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565]">{t("landing.faqA4")}</p>
-                  </div>
-                </div>
-
-                <div class="faq-item rounded-2xl bg-[#EBEBE6] border border-[#DCDCD7] overflow-hidden">
-                  <button class="faq-toggle w-full text-left p-5 md:p-6 flex justify-between items-center cursor-pointer">
-                    <span class="text-base md:text-lg font-medium text-[#1a1a1a]">{t("landing.faqQ5")}</span>
-                    <svg class="faq-icon w-5 h-5 text-[#7F7F7F] transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                    </svg>
-                  </button>
-                  <div class="faq-content overflow-hidden max-h-0 transition-all duration-300">
-                    <p class="px-5 md:px-6 pb-5 md:pb-6 text-[#656565]">{t("landing.faqA5")}</p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="py-20 md:py-32 bg-[#F0EFE7]">
+      <!-- BOTTOM CTA SECTION -->
+      <section class="py-20 md:py-28 bg-[#F0EFE7]">
         <div class="container mx-auto px-5 max-w-4xl text-center">
           <h2 class="text-[32px] md:text-[40px] font-semibold mb-4 text-[#1a1a1a]" style="font-family: Georgia, 'Times New Roman', serif;">
             {t("landing.ctaTitle")}
           </h2>
-          <p class="text-[#656565] mb-8">
+          <p class="text-[#656565] mb-8 max-w-2xl mx-auto">
             {t("landing.ctaSubtitle")}
           </p>
-          
-          <button
-            id="cta-button"
-            class="px-10 py-4 text-base rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-all hover:scale-105 font-medium"
-          >
-            {t("landing.gettingStarted")}
-          </button>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a
+              href={`/${lang}/ai-native/overview/`}
+              class="px-9 py-4 text-base rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] transition-all hover:scale-105 font-medium"
+            >
+              {t("landing.aiSkillCta")}
+            </a>
+            <button
+              id="cta-button"
+              class="px-9 py-4 text-base rounded-full border border-[#1a1a1a]/25 bg-white/70 text-[#1a1a1a] hover:bg-white transition-colors font-medium cursor-pointer"
+            >
+              {t("landing.gettingStarted")}
+            </button>
+          </div>
         </div>
       </section>
     </main>
@@ -461,14 +567,10 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
       scroll-behavior: smooth;
     }
 
-    .node-demo-container :global(canvas) {
-      max-width: 100%;
-    }
-
     .feature-card {
-      transform: translateY(30px);
+      transform: translateY(24px);
       opacity: 0;
-      transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .feature-card.visible {
@@ -477,107 +579,70 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
     }
   </style>
 
-  <script define:vars={{ deferredSectionTitle, forwardSectionTitle }}>
+  <script>
     function goToDocs() {
-    var lang = document.documentElement.lang || 'en';
-    var docsUrl = '/' + lang.toLocaleLowerCase() + '/getting-started/';
-    window.location.href = docsUrl;
-  }
+      var lang = document.documentElement.lang || 'en';
+      var docsUrl = '/' + lang.toLowerCase() + '/getting-started/';
+      window.location.href = docsUrl;
+    }
+
+    function scrollToId(id: string) {
+      var el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }
 
     var headerCta = document.getElementById("header-cta");
-    var heroPrimaryBtn = document.getElementById("hero-primary-btn");
-    var heroSecondaryBtn = document.getElementById("hero-secondary-btn");
     var ctaButton = document.getElementById("cta-button");
-    var navFeatures = document.getElementById("nav-features");
-    var navDeferred = document.getElementById("nav-deferred");
-    var navForward = document.getElementById("nav-forward");
-    var navMobile = document.getElementById("nav-mobile");
-    var scrollIndicator = document.getElementById("scroll-indicator");
-
     if (headerCta) headerCta.addEventListener("click", goToDocs);
-    if (heroPrimaryBtn) heroPrimaryBtn.addEventListener("click", goToDocs);
     if (ctaButton) ctaButton.addEventListener("click", goToDocs);
-    
-    if (heroSecondaryBtn) {
-      heroSecondaryBtn.addEventListener("click", function() {
-        var features = document.getElementById("features");
-        if (features) features.scrollIntoView({ behavior: "smooth" });
-      });
-    }
-    
-    if (navFeatures) {
-      navFeatures.addEventListener("click", function() {
-        var features = document.getElementById("features");
-        if (features) features.scrollIntoView({ behavior: "smooth" });
-      });
-    }
-    
-    if (navDeferred) {
-      navDeferred.addEventListener("click", function() {
-        var sections = document.querySelectorAll('section');
-        sections.forEach(function(section) {
-          var h2 = section.querySelector('h2');
-          if (h2 && h2.textContent.indexOf(deferredSectionTitle) !== -1) {
-            section.scrollIntoView({ behavior: "smooth" });
-          }
-        });
-      });
-    }
-    
-    if (navForward) {
-      navForward.addEventListener("click", function() {
-        var sections = document.querySelectorAll('section');
-        sections.forEach(function(section) {
-          var h2 = section.querySelector('h2');
-          if (h2 && h2.textContent.indexOf(forwardSectionTitle) !== -1) {
-            section.scrollIntoView({ behavior: "smooth" });
-          }
-        });
-      });
-    }
 
-    if (navMobile) {
-      navMobile.addEventListener("click", function() {
-        var mobile = document.getElementById("mobile");
-        if (mobile) mobile.scrollIntoView({ behavior: "smooth" });
-      });
-    }
+    var scrollMap: Record<string, string> = {
+      "hero-secondary-btn": "ai-native",
+      "scroll-indicator": "ai-native",
+      "nav-ai-native": "ai-native",
+      "nav-features": "features",
+      "nav-deferred": "deferred",
+      "nav-forward": "forward",
+      "nav-mobile": "mobile",
+    };
 
-    if (scrollIndicator) {
-      scrollIndicator.addEventListener("click", function() {
-        var features = document.getElementById("features");
-        if (features) features.scrollIntoView({ behavior: "smooth" });
-      });
-    }
+    Object.keys(scrollMap).forEach(function (btnId) {
+      var btn = document.getElementById(btnId);
+      if (btn) {
+        btn.addEventListener("click", function () {
+          scrollToId(scrollMap[btnId]);
+        });
+      }
+    });
 
     var langSwitcher = document.getElementById("lang-switcher");
     var langDropdown = document.getElementById("lang-dropdown");
     if (langSwitcher && langDropdown) {
-      langSwitcher.addEventListener("click", function(e) {
+      langSwitcher.addEventListener("click", function (e) {
         e.stopPropagation();
         langDropdown.classList.toggle("hidden");
       });
-      document.addEventListener("click", function() {
+      document.addEventListener("click", function () {
         langDropdown.classList.add("hidden");
       });
     }
 
-    document.querySelectorAll('.faq-toggle').forEach(function(toggle) {
-      toggle.addEventListener('click', function() {
+    document.querySelectorAll('.faq-toggle').forEach(function (toggle) {
+      toggle.addEventListener('click', function () {
         var item = toggle.closest('.faq-item');
-        var content = item ? item.querySelector('.faq-content') : null;
-        var icon = item ? item.querySelector('.faq-icon') : null;
-        
+        var content = item ? (item.querySelector('.faq-content') as HTMLElement | null) : null;
+        var icon = item ? (item.querySelector('.faq-icon') as HTMLElement | null) : null;
+
         var isOpen = content && content.classList.contains('open');
-        
-        document.querySelectorAll('.faq-content').forEach(function(c) {
+
+        document.querySelectorAll('.faq-content').forEach(function (c) {
           c.classList.remove('open');
-          c.style.maxHeight = '0';
+          (c as HTMLElement).style.maxHeight = '0';
         });
-        document.querySelectorAll('.faq-icon').forEach(function(i) {
-          i.style.transform = 'rotate(0deg)';
+        document.querySelectorAll('.faq-icon').forEach(function (i) {
+          (i as HTMLElement).style.transform = 'rotate(0deg)';
         });
-        
+
         if (!isOpen && content) {
           content.classList.add('open');
           content.style.maxHeight = content.scrollHeight + 'px';
@@ -588,20 +653,18 @@ const forwardSectionTitle = t("landing.forwardSectionTitle");
       });
     });
 
-    var observerOptions = {
-      threshold: 0.2,
-      rootMargin: "0px 0px -50px 0px"
-    };
+    var observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
+    );
 
-    var observer = new IntersectionObserver(function(entries) {
-      entries.forEach(function(entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-        }
-      });
-    }, observerOptions);
-
-    document.querySelectorAll('.feature-card').forEach(function(card) {
+    document.querySelectorAll('.feature-card').forEach(function (card) {
       observer.observe(card);
     });
   </script>

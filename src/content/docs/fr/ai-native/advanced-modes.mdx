@@ -1,0 +1,133 @@
+---
+title: Modes avancés — Fonctions, MPC + Global RT et PostProcess
+description: Créez des UMaterialFunctions réutilisables, des collections MPC + Global RenderTarget, des shaders PostProcess avec SceneTextureLookup et des matériaux UI.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. MaterialFunction réutilisable (`@mode function`)
+
+Génère une `UMaterialFunction` native exposée dans la bibliothèque de nœuds d'Unreal sous `@category`.
+
+<Aside type="caution" title="Règle obligatoire : valeur par défaut sur chaque entrée">
+Fournissez une valeur par défaut à **chaque** paramètre d'entrée (y compris les vecteurs `float2`/`float3`/`float4`), sinon la compilation d'aperçu échoue avec `Missing function input`.
+</Aside>
+
+```hlsl
+// @ers-material
+// @mode function
+// @asset /Game/ERS_Materials/MF_FresnelBand
+// @category "ERS/HLSL"
+
+float EvalFresnelRaw(float3 N, float3 V, float Power)
+{
+    float NoV = saturate(abs(dot(normalize(N), normalize(V))));
+    return pow(1.0f - NoV, max(Power, 1e-3f));
+}
+
+void MF_FresnelBand(
+    float3 WorldNormal = float3(0.0, 0.0, 1.0),
+    float3 CameraVector = float3(0.0, 0.0, 1.0),
+    float Power = 3.0,
+    float Threshold = 0.4,
+    float Feather = 0.08,
+    out float RimBand,
+    out float RawFresnel)
+{
+    RawFresnel = EvalFresnelRaw(WorldNormal, CameraVector, Power);
+    float HalfW = max(Feather, 1e-4f);
+    RimBand = smoothstep(Threshold - HalfW, Threshold + HalfW, RawFresnel);
+}
+```
+
+---
+
+## 2. Collection de paramètres globaux + Global RT (`@mode collection`)
+
+Les `MaterialParameterCollection` natifs d'UE ne stockent que des scalaires et vecteurs. `@mode collection` génère à la fois un `UMaterialParameterCollection` (en préservant les GUIDs) **et** une `UMaterialFunction` d'enveloppe (`<AssetPath>_GlobalRT/MF_GlobalRT_<Name>`) pour chaque `@rt(...)`.
+
+```hlsl
+// @ers-material
+// @mode collection
+// @asset /Game/ERS_Materials/MPC_StylizedLighting
+
+// @param(Default=0.45)
+float GlobalShadowThreshold;
+
+// @param(Default=(0.18, 0.22, 0.35, 1.0))
+float4 GlobalShadowTint;
+
+// Crée RT_StylizedLightRT + MF_GlobalRT_StylizedLightRT
+// Format : R8 | RG8 | RGBA8 | RGBA8_SRGB | R16f | RG16f | RGBA16f | R32f | RG32f | RGBA32f | RGB10A2
+// Address : Clamp | Wrap | Mirror
+// @rt(Size=(1024, 1024), Format=RGBA16f, Address=Clamp, Clear=(0, 0, 0, 1))
+Texture2D StylizedLightRT;
+```
+
+Compilez la collection **avant** les matériaux qui utilisent `@use_collection`. Seuls les symboles effectivement utilisés dans votre HLSL sont liés (zéro sampler gaspillé) :
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_StylizedGlobalLit
+// @shading CustomLight
+// @use_collection "/Game/ERS_Materials/MPC_StylizedLighting"
+
+#include "/ERS/Material/ERSMaterialCommon.ush"
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float4 LightBuf = Texture2DSample(StylizedLightRT, StylizedLightRTSampler, Parameters.ViewBufferUV);
+    FERSLightInfo MainLight = ERS_GetMainLight();
+    float Band = ERS_SmoothStepBand(dot(normalize(Parameters.WorldNormal), MainLight.L), GlobalShadowThreshold, 0.05f) * MainLight.Shadow;
+    EmissiveColor = lerp(GlobalShadowTint.rgb, MainLight.Color, Band) + LightBuf.rgb;
+}
+```
+
+---
+
+<span id="postprocess"></span>
+
+## 3. PostProcess (`@domain PostProcess`) et `SceneTextureLookup`
+
+- Définissez `// @domain PostProcess` et sortez `out float3 EmissiveColor`.
+- Utilisez `GetViewportUV(Parameters)` + `ViewportUVToBufferUV(ViewportUV)` puis `SceneTextureLookup(BufferUV, <Id>, false)` — ERS injecte automatiquement les nœuds `UMaterialExpressionSceneTexture` requis.
+- IDs courants : `14` (`PPI_PostProcessInput0`), `1` (`PPI_SceneDepth`), `8` (`PPI_WorldNormal`), `13` (`PPI_CustomDepth`).
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_PostVignetteTint
+// @domain PostProcess
+
+// @param(Group="Vignette", Default=(0.06, 0.04, 0.10, 1.0))
+float4 VignetteColor;
+
+// @param(Group="Vignette", Default=0.75, Min=0.0, Max=2.0)
+float VignetteIntensity;
+
+// @param(Group="Vignette", Default=2.2, Min=0.5, Max=8.0)
+float VignettePower;
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float2 ViewportUV = GetViewportUV(Parameters);
+    float2 BufferUV = ViewportUVToBufferUV(ViewportUV);
+    float3 SceneColor = SceneTextureLookup(BufferUV, 14, false).rgb;
+
+    float2 Centered = ViewportUV * 2.0f - 1.0f;
+    float Dist = saturate(length(Centered) * 0.70710678f);
+    float Mask = saturate(pow(Dist, max(VignettePower, 0.01f)) * VignetteIntensity);
+
+    EmissiveColor = lerp(SceneColor, VignetteColor.rgb, Mask);
+}
+```
+
+---
+
+## 4. Matériaux UI, Decals et Volume
+
+- **UI (`@domain UI`)** : `@blend Translucent` (ou `Masked`), sorties `EmissiveColor` + `Opacity` (ou `OpacityMask`) avec `Parameters.TexCoords[0]`.
+- **Decal (`@domain DeferredDecal`)** et **Volume (`@domain Volume`)** : utilisables directement avec leurs broches UE standard.

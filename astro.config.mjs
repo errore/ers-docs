@@ -56,6 +56,16 @@ export default defineConfig({
           },
         },
         {
+          label: "AI Native 材质系统",
+          badge: { text: "v2.0", variant: "tip" },
+          items: [{ autogenerate: { directory: "ai-native" } }],
+          translations: {
+            en: "AI Native Materials",
+            "zh-cn": "AI Native 材质系统",
+            fr: "Matériaux IA Natifs",
+          },
+        },
+        {
           label: "使用ERS材质节点",
           items: [{ autogenerate: { directory: "nodes" } }],
           translations: {

@@ -1,0 +1,167 @@
+---
+title: 进阶模式：函数库、MPC + Global RT 与后处理
+description: 使用 @mode function 构建可复用材质函数、使用 @mode collection 创建全局 MPC 与 RenderTarget，以及编写 PostProcess 与 UI 材质。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. 可复用材质函数（`@mode function`）
+
+`@mode function` 会生成标准的 `UMaterialFunction` 资产，并通过 `@category` 自动暴露到虚幻引擎材质编辑器的节点库中，供蓝图材质或其他 `.ers.hlsl` 复用。
+
+<Aside type="caution" title="强制规范：所有输入参数必须有默认值">
+编写 `@mode function` 时，**每一个输入参数（包括 `float2`/`float3`/`float4` 向量参数！）都必须提供默认值**，否则 UE 材质函数预览编译会报 `Missing function input '<Name>'`。
+</Aside>
+
+```hlsl
+// @ers-material
+// @mode function
+// @asset /Game/ERS_Materials/MF_FresnelBand
+// @category "ERS/HLSL"
+
+float EvalFresnelRaw(float3 N, float3 V, float Power)
+{
+    float NoV = saturate(abs(dot(normalize(N), normalize(V))));
+    return pow(1.0f - NoV, max(Power, 1e-3f));
+}
+
+void MF_FresnelBand(
+    float3 WorldNormal = float3(0.0, 0.0, 1.0),
+    float3 CameraVector = float3(0.0, 0.0, 1.0),
+    float Power = 3.0,
+    float Threshold = 0.4,
+    float Feather = 0.08,
+    out float RimBand,
+    out float RawFresnel)
+{
+    RawFresnel = EvalFresnelRaw(WorldNormal, CameraVector, Power);
+    float HalfW = max(Feather, 1e-4f);
+    RimBand = smoothstep(Threshold - HalfW, Threshold + HalfW, RawFresnel);
+}
+```
+
+---
+
+## 2. 全局参数集合 + Global RT（`@mode collection`）
+
+虚幻引擎原生的 `MaterialParameterCollection (MPC)` 仅能存放标量和向量，无法存放全局纹理或 RenderTarget。
+
+ERS 的 `@mode collection` 彻底补齐了这块短板：它在生成并保留 GUID 的 `UMaterialParameterCollection` 的同时，会为每一个 `@rt(...)` 自动创建 `UTextureRenderTarget2D`（或包装已有纹理）及对应的包装函数 `<AssetPath>_GlobalRT/MF_GlobalRT_<Name>`。
+
+### 定义全局集合
+
+```hlsl
+// @ers-material
+// @mode collection
+// @asset /Game/ERS_Materials/MPC_StylizedLighting
+
+// 标量 / 向量 → 编译为 UMaterialParameterCollection
+// @param(Default=0.45)
+float GlobalShadowThreshold;
+
+// @param(Default=(0.18, 0.22, 0.35, 1.0))
+float4 GlobalShadowTint;
+
+// 自动创建 RT_StylizedLightRT + MF_GlobalRT_StylizedLightRT
+// Format 支持：R8 | RG8 | RGBA8 | RGBA8_SRGB | R16f | RG16f | RGBA16f | R32f | RG32f | RGBA32f | RGB10A2
+// Address 支持：Clamp | Wrap | Mirror
+// @rt(Size=(1024, 1024), Format=RGBA16f, Address=Clamp, Clear=(0, 0, 0, 1))
+Texture2D StylizedLightRT;
+
+// 也可以直接包装项目中已存在的 RenderTarget / Texture 资产：
+// @rt(Asset="/Game/RenderTargets/RT_CloudMask")
+// Texture2D CloudMaskRT;
+```
+
+### 在任意材质中按需引用（`@use_collection`）
+
+请先编译 `@mode collection` 文件，再编译引用它的材质。ERS **只会绑定 HLSL 代码体中真正引用到的符号**，不会浪费任何纹理采样器。
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_StylizedGlobalLit
+// @shading CustomLight
+// @use_collection "/Game/ERS_Materials/MPC_StylizedLighting"
+
+#include "/ERS/Material/ERSMaterialCommon.ush"
+
+// 也支持显式绑定手工创建的外部 MPC 或 GlobalRT 函数：
+// @mpc(Collection="/Game/MyManualMPC", Name="SunIntensity")
+// float MySunIntensity;
+// @global_rt(Function="/Game/ERS_Materials/MPC_StylizedLighting_GlobalRT/MF_GlobalRT_StylizedLightRT")
+// Texture2D CustomAliasRT;
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float2 ScreenUV = Parameters.ViewBufferUV;
+    float4 LightBuf = Texture2DSample(StylizedLightRT, StylizedLightRTSampler, ScreenUV);
+
+    FERSLightInfo MainLight = ERS_GetMainLight();
+    float NoL = dot(normalize(Parameters.WorldNormal), MainLight.L);
+    float Band = ERS_SmoothStepBand(NoL, GlobalShadowThreshold, 0.05f) * MainLight.Shadow;
+
+    EmissiveColor = lerp(GlobalShadowTint.rgb, MainLight.Color, Band) + LightBuf.rgb;
+}
+```
+
+---
+
+<span id="postprocess"></span>
+
+## 3. 后处理材质（`@domain PostProcess`）
+
+编写全屏后处理特效时：
+- 设置 `// @domain PostProcess`，输出 `out float3 EmissiveColor`。
+- 使用 `GetViewportUV(Parameters)` 获取归一化 `0..1` 视口坐标，并用 `ViewportUVToBufferUV(ViewportUV)` 转换后传给 `SceneTextureLookup`。
+- **自动节点注入**：只要代码中出现 `SceneTextureLookup(UV, <Id>, false)`，ERS 会自动在生成的材质图中注入对应的 `UMaterialExpressionSceneTexture` 节点。
+
+### 常用 `SceneTexture` ID 速查
+
+| ID | UE 枚举名 | 含义 |
+|---|---|---|
+| `14` | `PPI_PostProcessInput0` | 后处理输入场景颜色（最常用） |
+| `1` | `PPI_SceneDepth` | 场景深度 |
+| `8` | `PPI_WorldNormal` | GBuffer 世界法线 |
+| `13` | `PPI_CustomDepth` | 自定义深度 |
+
+### 完整模板：后处理暗角色调
+
+```hlsl
+// @ers-material
+// @mode material
+// @asset /Game/ERS_Materials/M_PostVignetteTint
+// @domain PostProcess
+
+// @param(Group="Vignette", Default=(0.06, 0.04, 0.10, 1.0))
+float4 VignetteColor;
+
+// @param(Group="Vignette", Default=0.75, Min=0.0, Max=2.0)
+float VignetteIntensity;
+
+// @param(Group="Vignette", Default=2.2, Min=0.5, Max=8.0)
+float VignettePower;
+
+void Main(FMaterialPixelParameters Parameters, out float3 EmissiveColor)
+{
+    float2 ViewportUV = GetViewportUV(Parameters);
+    float2 BufferUV = ViewportUVToBufferUV(ViewportUV);
+    float3 SceneColor = SceneTextureLookup(BufferUV, 14, false).rgb;
+
+    float2 Centered = ViewportUV * 2.0f - 1.0f;
+    float Dist = saturate(length(Centered) * 0.70710678f);
+    float Mask = saturate(pow(Dist, max(VignettePower, 0.01f)) * VignetteIntensity);
+
+    EmissiveColor = lerp(SceneColor, VignetteColor.rgb, Mask);
+}
+```
+
+---
+
+## 4. UI、贴花与体积材质
+
+- **UI 材质**：设置 `// @domain UI` 与 `// @blend Translucent`（或 `Masked`），输出 `out float3 EmissiveColor` 和 `out float Opacity`（或 `OpacityMask`），使用 `Parameters.TexCoords[0]` 采样 UV。
+- **贴花（Decal）**：设置 `// @domain DeferredDecal` 与 `// @blend Translucent`，按需输出 `BaseColor`、`Roughness`、`Normal`、`Opacity`。
+- **体积（Volume）**：设置 `// @domain Volume` 与 `// @blend Additive`，输出体积散射/自发光相关引脚。

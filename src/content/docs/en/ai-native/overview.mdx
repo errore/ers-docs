@@ -1,0 +1,227 @@
+---
+title: AI Native Material System Overview & Quickstart
+description: Author, hot-reload, compile, and verify Unreal Engine Materials, MaterialFunctions, and Global RTs purely from single-file .ers.hlsl text files with ERS v2.0.
+sidebar:
+  order: 1
+  badge:
+    text: v2.0
+    variant: tip
+---
+
+import { Aside, Steps, FileTree, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="What is the ERS AI Native Material System?">
+ERS v2.0 introduces the **Agent Native HLSL Material System**: you or your AI coding agent author a single plain-text `.ers.hlsl` file, and ERS automatically compiles it into native Unreal Engine `UMaterial`, `UMaterialFunction`, and `UMaterialParameterCollection` + Global RT assets — **with zero manual Material Graph node wiring**.
+</Aside>
+
+## Core Design Principles
+
+- **Single Source of Truth**: `.ers.hlsl` files are human-readable, Git-diffable, and reviewable. Never manually edit nodes inside a managed asset.
+- **Persistent Parameter GUIDs**: Across every rebuild, ERS preserves every parameter's `ExpressionGUID`, keeping all downstream `Material Instance` overrides, texture assignments, and static switches completely intact.
+- **Machine-Readable Closed Loop**: ERS auto-generates `environment.json` for instant environment discovery and writes `#line`-mapped `status.json` diagnostics with shader instruction & sampler stats so AI agents can self-heal errors until compilation succeeds.
+- **Full Pipeline & Cross-Version Coverage**: Supports **PC Forward**, **Mobile Forward (4-light SIMD)**, **PC Deferred (`Style1..4` + Lumen pins)**, **PostProcess**, and **UI** across **UE 5.4 – UE 5.8**.
+
+---
+
+## 1. Quickstart & Agent Skill Installation
+
+ERS ships with the official **`ers-hlsl-material`** Agent Skill (`SKILL.md` + modular `references/` templates) bundled inside the plugin so AI coding assistants can author valid shaders without ever reading plugin C++ source code.
+
+<Steps>
+
+1. **Enable ERS and open Project Settings**
+
+   Navigate to `Edit → Project Settings → Plugins → Enhanced Rendering Solution` to inspect the **Agent HLSL Material** and **Agent Skill** categories.
+
+2. **Deploy the bundled Agent Skill (choose one method)**
+
+   <Tabs>
+     <TabItem label="Editor UI (Recommended)">
+       On first editor startup, a non-blocking **First-Run Toast** lets you install the Skill in one click. You can also manage it anytime under `Project Settings → Plugins → Enhanced Rendering Solution → Agent Skill`:
+       - **Install / Update Agent Skill**: Copies `SKILL.md` and `references/` into your checked target directories and refreshes `environment.json`.
+       - **Copy Agent Prompt**: Copies a ready-to-paste prompt containing your exact `UnrealEditor-Cmd` path, `.uproject` path, active render path, and Skill location.
+       - **Open Skill Folder**: Opens the bundled Skill source directory inside the plugin.
+       - Enable **Auto-Sync Skill on Startup** to keep deployed Skills automatically updated whenever ERS upgrades.
+     </TabItem>
+     <TabItem label="Editor Console Command">
+       Run in the Unreal Editor Output Log / Console:
+       ```text
+       ERS.InstallAgentSkill
+       ```
+       Optional target & scope arguments:
+       ```text
+       ERS.InstallAgentSkill agents claude project
+       ERS.InstallAgentSkill all global
+       ```
+       Targets: `agents`, `claude`, `opencode`, `cursor`, `all`. Scope: `project` (default) or `global` (`~/`).
+     </TabItem>
+     <TabItem label="Headless Commandlet">
+       Deploy the Skill and generate `environment.json` without launching the UE GUI:
+       ```powershell
+       & "<UE_DIR>/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "<Project>.uproject" -run=ERSHLSLMaterial -InstallSkill -SkillTargets=agents,claude -SkillScope=project -unattended -nop4 -nosplash
+       ```
+     </TabItem>
+   </Tabs>
+
+3. **Prompt your AI coding agent**
+
+   Click **Copy Agent Prompt** in Project Settings and paste it into your AI assistant (or let any Agent Skills–compatible tool auto-load `ers-hlsl-material`), then describe the stylized shader you want.
+
+</Steps>
+
+### Supported AI Coding Tools & Target Directories
+
+| Target Flag | Installed Path (Project Root or `~/`) | Supported AI Coding Tools |
+|---|---|---|
+| `agents` (default) | `.agents/skills/ers-hlsl-material/` | **Universal Standard**: Antigravity, Codex, OpenCode, Cursor, Windsurf, GitHub Copilot, Gemini CLI |
+| `claude` | `.claude/skills/ers-hlsl-material/` | Claude Code |
+| `opencode` | `.opencode/skills/ers-hlsl-material/` | OpenCode |
+| `cursor` | `.cursor/skills/ers-hlsl-material/` | Cursor |
+
+---
+
+## 2. Closed-Loop Agent Workflow
+
+Typical project layout:
+
+<FileTree>
+
+- YourUEProject/
+  - .agents/skills/ers-hlsl-material/
+    - SKILL.md
+    - references/
+  - Shaders/ERS/Materials/
+    - **M_StylizedToon.ers.hlsl**  ← Shader authored by you or an AI agent
+    - MyShared.ush                 ← Plain shared header (no @ers-material)
+  - Saved/ERS/HLSLMaterials/
+    - **environment.json**         ← Auto-generated environment metadata
+    - **status.json**              ← Aggregated compile status, errors & stats
+    - items/
+      - Shaders_ERS_Materials_M_StylizedToon_ers_hlsl.json
+
+</FileTree>
+
+### Step 0: Auto-Discover Environment (`environment.json`)
+
+Whenever Unreal Editor or the `ERSHLSLMaterial` commandlet runs, ERS refreshes `<ProjectDir>/Saved/ERS/HLSLMaterials/environment.json`:
+
+```json
+{
+  "schema_version": 1,
+  "plugin_version": "2.0.0",
+  "engine_version": "5.8.3-...",
+  "engine_dir": "D:/UE_5.8",
+  "editor_cmd_path": "D:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe",
+  "project_file": "D:/MyGame/MyGame.uproject",
+  "render_path": "Forward",
+  "substrate_enabled": false,
+  "hlsl_source_dir": "Shaders/ERS/Materials",
+  "default_asset_root": "/Game/ERS_Materials",
+  "plugin_skill_source_dir": ".../Plugins/ERS/Resources/AgentSkills/ers-hlsl-material",
+  "installed_skill_paths": ["D:/MyGame/.agents/skills/ers-hlsl-material"]
+}
+```
+
+AI agents read this file first to obtain exact binary paths, active render path (`Forward` vs `Deferred`), and `substrate_enabled` state with zero guesswork.
+
+### Step 1: Author `.ers.hlsl` & Sync / Compile
+
+#### Mode A: Live Editor Watcher (Editor Open)
+
+While Unreal Editor is open, ERS automatically watches `Shaders/ERS/Materials/` (`0.25s` debounce, non-blocking toasts). Saving any `.ers.hlsl` rebuilds the asset, compiles shaders, saves the `.uasset`, and updates `status.json` within 1–3 seconds.
+
+Manual editor console commands:
+- `ERS.SyncMaterials` — Force sync all `.ers.hlsl` files in the source directory.
+- `ERS.SyncMaterial <RelativeOrFullPath>` — Force sync a single `.ers.hlsl` file.
+
+#### Mode B: Headless CLI Commandlet (No GUI / CI / Terminal Agents)
+
+Run full parse, compile, and save directly from the terminal:
+
+```powershell
+& "<UE_DIR>/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "<Project>.uproject" `
+  -run=ERSHLSLMaterial `
+  -File="Shaders/ERS/Materials/M_StylizedToon.ers.hlsl" `
+  -Compile -Save -unattended -nop4 -nosplash -ddc=InstalledNoZenLocalFallback
+```
+
+Commandlet flags:
+
+| Flag | Description |
+|---|---|
+| `-File="<path1>,<path2>"` | Sync specific `.ers.hlsl` file(s) (comma/semicolon separated, or repeatable `-File=`) |
+| `-All` | Sync all `.ers.hlsl` files in the configured source directory (default if `-File` is omitted) |
+| `-Compile` | Run full shader compilation and gather DXC/FXC diagnostics & instruction stats |
+| `-Save` | Save generated `.uasset` packages upon successful compilation |
+| `-Force` | Ignore source hash cache and force material graph rebuild |
+| `-StatusOut="<path>"` | Override output path for the summary status JSON |
+| `-InstallSkill` | Deploy bundled Agent Skill (optionally with `-SkillTargets=...` and `-SkillScope=project\|global`) |
+
+Exit code: `0` on success, `1` on any parse or compile failure.
+
+### Step 2: Inspect `status.json` & Iterate
+
+After every sync, ERS atomically writes `Saved/ERS/HLSLMaterials/status.json` and per-file `Saved/ERS/HLSLMaterials/items/<SafeName>.json`:
+
+```json
+{
+  "source_file": "Shaders/ERS/Materials/M_StylizedToon.ers.hlsl",
+  "asset_path": "/Game/ERS_Materials/M_StylizedToon",
+  "mode": "material",
+  "state": "succeeded",
+  "saved": true,
+  "duration_ms": 242.5,
+  "parse_warnings": [],
+  "errors": [],
+  "stats": {
+    "base_pass_vs_instructions": 46,
+    "base_pass_ps_instructions": 74,
+    "samplers": 2,
+    "pixel_texture_samples": 2,
+    "vertex_texture_samples": 0
+  }
+}
+```
+
+- `state`: `"succeeded"` | `"parse_error"` | `"compile_error"` | `"compiling"`.
+- `errors[]`: `{ "stage", "file", "line", "column", "message", "raw" }` — `line` maps directly back to your `.ers.hlsl` via `#line`.
+- `parse_warnings[]`: Architectural warnings (e.g. CustomLight `CalcNormal` separation, Deferred Substrate conflict, or `Metallic` pin misuse).
+
+---
+
+## 3. Project Settings Reference
+
+Under `Edit → Project Settings → Plugins → Enhanced Rendering Solution`:
+
+| Category | Setting | Default | Description |
+|---|---|---|---|
+| Agent HLSL Material | `Enable Auto Sync` | `true` | Automatically watch `.ers.hlsl` edits in Editor |
+| Agent HLSL Material | `Source Directory` | `Shaders/ERS/Materials` | Watched folder relative to project root |
+| Agent HLSL Material | `Default Asset Root` | `/Game/ERS_Materials` | Fallback package root when `@asset` is omitted |
+| Agent HLSL Material | `Auto Save Generated Assets` | `true` | Auto-save `.uasset` files after successful sync |
+| Agent HLSL Material | `Show Non-Blocking Toast Notifications` | `true` | Display non-blocking editor compile toasts |
+| Agent HLSL Material | `File Change Debounce (Seconds)` | `0.25` | File-watcher debounce interval (`0.05`–`2.0`s) |
+| Agent Skill | `Auto-Sync Skill on Startup` | `false` | Automatically sync Skill on editor startup / plugin update |
+| Agent Skill | `Install to User Global Home (~/)` | `false` | Install to user home directory instead of current project |
+
+---
+
+## Next Steps
+
+<CardGrid>
+  <LinkCard
+    title=".ers.hlsl Syntax & Directives Reference"
+    description="Complete guide to header directives, @param declarations, entry functions, and pitfalls."
+    href="/en/ai-native/syntax-reference/"
+  />
+  <LinkCard
+    title="Rendering Pipelines & Templates"
+    description="Production templates for PC Forward, Mobile Forward SIMD, and PC Deferred."
+    href="/en/ai-native/pipelines-guide/"
+  />
+  <LinkCard
+    title="Advanced Modes: Functions, MPC+RT & PostProcess"
+    description="Build reusable MaterialFunctions, Global RT collections, PostProcess, and UI shaders."
+    href="/en/ai-native/advanced-modes/"
+  />
+</CardGrid>

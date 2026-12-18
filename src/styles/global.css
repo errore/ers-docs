@@ -66,3 +66,76 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Landing page editorial drafting grid & workshop controls */
+.ers-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(26, 26, 26, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 26, 26, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.ers-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: #2e2c28;
+  outline: none;
+  cursor: pointer;
+}
+
+.ers-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--slider-accent, #E5C07B);
+  border: 2px solid #F4F4EF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease;
+}
+
+.ers-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.ers-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--slider-accent, #E5C07B);
+  border: 2px solid #F4F4EF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease;
+}
+
+.ers-code-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.ers-code-scroll::-webkit-scrollbar-track {
+  background: #121110;
+}
+
+.ers-code-scroll::-webkit-scrollbar-thumb {
+  background: #33302c;
+  border-radius: 9999px;
+}
+
+@keyframes ersParamsReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ers-params-reveal {
+  animation: ersParamsReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

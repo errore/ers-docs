@@ -8,9 +8,59 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Changelog
 
-<Card title="v1.6.2 - 2026-10-12 | Unreal Engine 5.8.3 Update">
+<Card title="v2.0.0 - 2026-12-18 | AI Native Material System Milestone">
 
 <details open>
+<summary>View Update Details</summary>
+
+#### ✨ New Features
+
+##### Agent Native HLSL Material System (`.ers.hlsl`)
+
+- Added single-file `.ers.hlsl` authoring compiler that builds native UE `UMaterial`, `UMaterialFunction`, and `UMaterialParameterCollection` + Global RT assets with zero manual Material Graph wiring.
+- Preserves parameter `ExpressionGUID`s across rebuilds so all downstream `Material Instance` overrides stay intact.
+- Added live Editor file watcher on `Shaders/ERS/Materials/` (250ms debounce, non-blocking toasts) plus `ERS.SyncMaterials` and `ERS.SyncMaterial <path>` console commands.
+- Added headless CLI Commandlet (`-run=ERSHLSLMaterial`) with `-File`, `-All`, `-Compile`, `-Save`, `-Force`, `-StatusOut`, and `-InstallSkill` flags (exit code `0`/`1`).
+- Auto-generates machine-readable `Saved/ERS/HLSLMaterials/environment.json` and `#line`-mapped `status.json` diagnostics including parse warnings and VS/PS instruction & sampler stats.
+
+##### Bundled Agent Skill & One-Click Multi-IDE Installer
+
+- Bundled the official `ers-hlsl-material` Agent Skill (`SKILL.md` + modular Forward / Mobile / Deferred / Advanced references) inside the plugin.
+- Added the **Agent Skill** section in `Project Settings → Plugins → Enhanced Rendering Solution` with one-click **Install / Update Agent Skill**, **Copy Agent Prompt**, **Open Skill Folder**, first-run toast prompt, and startup auto-sync.
+- Supports deploying to `.agents/skills` (Universal Standard: Antigravity, Codex, OpenCode, Cursor, Windsurf, Copilot, Gemini CLI), `.claude/skills`, `.opencode/skills`, and `.cursor/skills` (project-local or user global `~/`).
+- Added the `ERS.InstallAgentSkill` console command.
+
+##### Full Multi-Pipeline Coverage & Common Helpers
+
+- Added `/ERS/Material/ERSMaterialCommon.ush` with `ERS_GetMainLight()`, `ERS_GetLocalLight()`, `ERS_GetMobileLocalLights4()` (Mobile 4-light SIMD), `ERS_SmoothStepBand()`, `ERS_SteppedRamp()`, `ERS_FresnelRim()`, and more.
+- Full support across **PC Forward** (`@shading CustomLight` + `CalcNormal` / `CalcVertex`), **Mobile Forward** (`SHADING_PATH_MOBILE` SIMD), **PC Deferred** (`@shading DeferredCustomLight`, `@deferred_style Style1..4`, and 4 per-pixel lighting/Lumen control pins), **PostProcess** (auto `SceneTextureLookup` injection), and **UI**.
+- Synced across **UE 5.4, 5.5, 5.6, 5.7, and UE 5.8** with full cross-version compatibility.
+
+---
+
+#### 🔄 Engine Code Sync
+
+- Synced the Unreal Engine 5.8 codebase to **UE 5.8.4**.
+
+---
+
+#### 🔧 Fixes
+
+- Fixed ERS HLSL macro injection for Forward and Deferred pipelines (`ENABLE_CUSTOM_LIGHT_PASS=1` and `MATERIAL_SHADINGMODEL_DEFERRED_CUSTOM_LIGHT=1`).
+
+---
+
+#### 📚 Documentation
+
+- Added comprehensive tri-lingual [AI Native Materials Documentation](/en/ai-native/overview/) covering quickstart, `.ers.hlsl` syntax reference, pipeline templates, and advanced modes.
+
+</details>
+
+</Card>
+
+<Card title="v1.6.2 - 2026-10-12 | Unreal Engine 5.8.3 Update">
+
+<details>
 <summary>View Update Details</summary>
 
 #### 🔄 Engine Code Sync

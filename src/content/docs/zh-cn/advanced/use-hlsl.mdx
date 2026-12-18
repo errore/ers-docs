@@ -4,9 +4,17 @@ sidebar:
   order: 2
 ---
 
-import { LinkCard } from '@astrojs/starlight/components';
-import { FileTree } from '@astrojs/starlight/components';
+import { Aside, LinkCard, FileTree } from '@astrojs/starlight/components';
 
+<Aside type="tip" title="推荐：ERS v2.0 已内置原生 AI Native .ers.hlsl 材质系统">
+从 **ERS v2.0** 起，插件已原生内置完整的 `.ers.hlsl` 单文件材质、材质函数与 MPC + Global RT 编译器（含热重载、GUID 保留与内置 Agent Skill），**不再需要安装第三方 `HLSLMaterial` 插件**！以下文档保留用于旧版项目及直接手写 `Custom` 节点参考。
+</Aside>
+
+<LinkCard
+    title="前往全新 AI Native 材质系统文档（v2.0 推荐）"
+    description="使用 ERS 原生 .ers.hlsl，支持 PC Forward、Mobile SIMD、PC Deferred 与 PostProcess。"
+    href="/zh-cn/ai-native/overview/"
+/>
 
 ## 使用HLSL插件
 

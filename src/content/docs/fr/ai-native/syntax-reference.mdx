@@ -1,0 +1,104 @@
+---
+title: Référence de syntaxe et directives .ers.hlsl
+description: Guide complet des directives d'en-tête .ers.hlsl, paramètres @param, fonctions d'entrée, broches de sortie valides et pièges UE HLSL.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. Fichiers gérés vs en-têtes `.ush`
+
+- Chaque fichier géré par ERS **doit** contenir le marqueur `// @ers-material`.
+- Les en-têtes `.ush` ordinaires (sans `// @ers-material`) servent uniquement de dépendances `#include` :
+
+```hlsl
+#include "/ERS/UserMaterials/MyShared.ush"
+```
+
+---
+
+## 2. Directives d'en-tête
+
+```hlsl
+// @ers-material
+// @mode material                         // material (défaut) | function | collection
+// @asset /Game/ERS_Materials/M_MyMat     // Optionnel ; déduit du chemin relatif si omis
+// @use_collection "/Game/ERS_Materials/MPC_Global" // Optionnel (répétable) ; import à la demande MPC & Global RT
+// @domain Surface                        // Surface (défaut) | PostProcess | UI | DeferredDecal | Volume
+// @blend Opaque                          // Opaque (défaut) | Masked | Translucent | Additive | Modulate | AlphaComposite | AlphaHoldout
+// @shading CustomLight                   // Forward : CustomLight | Deferred : DeferredCustomLight | Standard : DefaultLit | Unlit | Subsurface | ClearCoat | TwoSidedFoliage | Hair | Cloth | Eye | SingleLayerWater | ThinTranslucent
+// @deferred_style Style2                 // Deferred ERS uniquement : Style1 | Style2 | Style3 | Style4
+// @two_sided false                       // true | false
+// @tangent_space_normal true             // true (défaut) | false (normale espace monde)
+// @mask_clip 0.3333                      // OpacityMaskClipValue (avec @blend Masked)
+// @category "ERS/HLSL"                   // Optionnel (avec @mode function)
+// @auto_save true                        // Optionnel, surcharge le réglage projet
+```
+
+---
+
+## 3. Paramètres de matériau (`// @param(...)`)
+
+Annotez vos variables globales HLSL avec `// @param(...)` pour générer automatiquement les paramètres UE avec préservation des `ExpressionGUID` :
+
+```hlsl
+// @param(Group="Base", Default=(0.95, 0.85, 0.80, 1.0))
+float4 BaseTint;
+
+// @param(Group="Toon", Default=0.45, Min=0.0, Max=1.0, Sort=1)
+float ShadowThreshold;
+
+// @param(Group="Flags", Default=true, Static=true)
+bool bUseRim;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+```
+
+- **Attributs** : `Group` (alias `Category`), `Default`, `Min`, `Max`, `Static` (`true`/`false`), `Sort`.
+- **Types** : `float`, `half`, `int`, `uint`, `float2`, `float3`, `float4`, `bool`, `Texture2D`, `TextureCube`, `Texture2DArray`, `Texture3D`, `TextureExternal`.
+- **Switch dynamique vs statique** : `bool` simple → paramètre scalaire dynamique ; `Static=true` → `StaticSwitchParameter` natif (max 4 par fichier).
+
+<Aside type="caution" title="Utilisation des StaticSwitch">
+Utilisez toujours un switch statique comme un booléen HLSL classique (`if (bUseDetail) { ... }`), **JAMAIS** `#ifdef bUseDetail`.
+</Aside>
+
+- **Textures** : déclarer `Texture2D AlbedoMap;` injecte automatiquement `AlbedoMapSampler`. Échantillonnez toujours avec `Texture2DSample(AlbedoMap, AlbedoMapSampler, UV)`.
+
+---
+
+## 4. Fonctions d'entrée (`@mode material`)
+
+1. **`void Main(FMaterialPixelParameters Parameters, out ...)`** *(alias : `CalcPixel`, `CalcShading`)* — sorties pixel.
+2. **`void CalcNormal(FMaterialPixelParameters Parameters, out float3 Normal)`** *(optionnel)* — **obligatoire en `@shading CustomLight` avec normal map**, car le rendu direct exécute les normales dans une pré-passe (`bCustomLightNormalsOnlyBranch`) avant de remplir `CustomLightPack`.
+3. **`void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)`** *(optionnel)* — décalage vertex (WPO) :
+
+```hlsl
+void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)
+{
+    float3 WorldPos = Parameters.WorldPosition;
+    float3 VertexNormal = normalize(Parameters.TangentToWorld[2]);
+    float2 UV = Parameters.TexCoords[0];
+    float Mask = saturate(Parameters.VertexColor.r);
+    float Wave = sin(ResolvedView.GameTime * 2.5f + WorldPos.x * 0.05f);
+    WorldPositionOffset = VertexNormal * (Wave * Mask * WaveAmplitude);
+}
+```
+
+### Broches `out` valides dans `Main`
+
+| Catégorie | Broches `out` valides |
+|---|---|
+| **Standard UE** | `BaseColor`, `Metallic`, `Specular`, `Roughness`, `Anisotropy`, `EmissiveColor`, `Opacity`, `OpacityMask`, `Normal`, `WorldPositionOffset`, `SubsurfaceColor`, `AmbientOcclusion`, `Refraction`, `PixelDepthOffset` |
+| **Deferred ERS** | `DeferredStyleData`, `LightIntensity`, `LumenSpecIntensity`, `MainLightBrighterIntensity`, `LumenDiffuseAOIntensity` |
+
+---
+
+## 5. Structures, fonctions auxiliaires et pièges courants
+
+- Les `struct` et fonctions auxiliaires de haut niveau peuvent lire directement les paramètres non-textures et MPC.
+- **Règle SM5 sur les textures** : ne lisez jamais de `Texture2D`/`SamplerState` globaux dans une fonction auxiliaire — échantillonnez dans `Main`/`CalcNormal` ou passez `Texture2D Tex, SamplerState TexSampler` explicitement en arguments.
+- **Position monde (LWC)** : côté pixel, utilisez `WSHackToFloat(GetWorldPosition(Parameters))` ou `Parameters.WorldPosition_CamRelative`.
+- **UVs & VertexColor** : `Parameters.TexCoords[0..N]` et `Parameters.VertexColor` sont auto-injectés jusqu'à l'index le plus élevé utilisé.
+- **Valeurs par défaut `@mode function`** : chaque paramètre d'entrée (y compris les vecteurs) doit avoir une valeur par défaut.

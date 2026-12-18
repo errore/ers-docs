@@ -1,0 +1,145 @@
+---
+title: .ers.hlsl Syntax & Directives Reference
+description: Complete syntax reference for ERS Agent Native .ers.hlsl header directives, @param parameters, entry functions, valid output pins, and UE HLSL pitfalls.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. Managed Files vs. Shared `.ush` Headers
+
+- Every managed `.ers.hlsl` file **must** include the `// @ers-material` marker.
+- Plain `.ush` helper headers (without `// @ers-material`) act as include dependencies only and can be imported from any `.ers.hlsl` file:
+
+```hlsl
+#include "/ERS/UserMaterials/MyShared.ush"
+```
+
+---
+
+## 2. Header Directives
+
+Place directives at the top of the file using single-line comments `// @<directive> <value>`:
+
+```hlsl
+// @ers-material
+// @mode material                         // material (default) | function | collection
+// @asset /Game/ERS_Materials/M_MyMat     // Optional; auto-derived from relative path if omitted
+// @use_collection "/Game/ERS_Materials/MPC_Global" // Optional (repeatable); on-demand MPC & Global RT import
+// @domain Surface                        // Surface (default) | PostProcess | UI | DeferredDecal | Volume
+// @blend Opaque                          // Opaque (default) | Masked | Translucent | Additive | Modulate | AlphaComposite | AlphaHoldout
+// @shading CustomLight                   // Forward: CustomLight | Deferred: DeferredCustomLight | Standard: DefaultLit | Unlit | Subsurface | ClearCoat | TwoSidedFoliage | Hair | Cloth | Eye | SingleLayerWater | ThinTranslucent
+// @deferred_style Style2                 // Deferred ERS only: Style1 | Style2 | Style3 | Style4 (auto-enables DeferredCustomLight)
+// @two_sided false                       // true | false
+// @tangent_space_normal true             // true (default) | false (world-space normal)
+// @mask_clip 0.3333                      // OpacityMaskClipValue (when @blend Masked)
+// @category "ERS/HLSL"                   // Optional (when @mode function)
+// @auto_save true                        // Optional override of project setting
+```
+
+| Directive | Purpose & Default |
+|---|---|
+| `@mode` | Output asset type: `material` (default `UMaterial`), `function` (`UMaterialFunction`), or `collection` (`MPC` + Global RT). |
+| `@asset` | Target Unreal package path (e.g. `/Game/ERS_Materials/M_MyMat`). Auto-derived from relative path if omitted. |
+| `@use_collection` | Imports a `@mode collection` asset (repeatable). Only symbols referenced in HLSL are bound — zero wasted samplers. |
+| `@domain` | Material domain: `Surface` (default), `PostProcess`, `UI`, `DeferredDecal`, `Volume`. |
+| `@blend` | Blend mode: `Opaque` (default), `Masked`, `Translucent`, `Additive`, `Modulate`, `AlphaComposite`, `AlphaHoldout`. |
+| `@shading` | Shading model: `CustomLight` (alias `ERS`) for Forward/Mobile, `DeferredCustomLight` (alias `DeferredERS`) for Deferred, or any standard UE model. |
+| `@deferred_style` | Deferred ERS only: `Style1`, `Style2`, `Style3`, `Style4` (automatically activates `DeferredCustomLight`). |
+| `@two_sided` | Two-sided rendering (`true` / `false`). |
+| `@tangent_space_normal` | Tangent-space normals (`true` default; set `false` for world-space normals). |
+| `@mask_clip` | Opacity mask clip threshold when `@blend Masked` (default `0.3333`). |
+
+---
+
+## 3. Material Parameters (`// @param(...)`)
+
+Annotate top-level HLSL globals with `// @param(...)` to automatically generate UE material parameters with persistent `ExpressionGUID`s:
+
+```hlsl
+// @param(Group="Base", Default=(0.95, 0.85, 0.80, 1.0))
+float4 BaseTint;
+
+// @param(Group="Toon", Default=0.45, Min=0.0, Max=1.0, Sort=1)
+float ShadowThreshold;
+
+// @param(Group="Flags", Default=true, Static=true)
+bool bUseRim;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+```
+
+### Supported Attributes & Types
+
+- **Attributes**: `Group` (alias `Category`), `Default`, `Min`, `Max`, `Static` (`true`/`false`), `Sort`.
+- **Scalar & Vector Types**: `float`, `half`, `int`, `uint`, `float2`, `float3`, `float4`, `bool`.
+- **Texture Types**: `Texture2D`, `TextureCube`, `Texture2DArray`, `Texture3D`, `TextureExternal`.
+
+### Dynamic `bool` vs. Static Switch (`Static=true`)
+
+- `bool bEnableRim;` → Dynamic branch (`ScalarParameter > 0.5`).
+- `// @param(Group="Flags", Default=true, Static=true)` `bool bUseDetail;` → UE native `StaticSwitchParameter` (max 4 per file).
+
+<Aside type="caution" title="Using StaticSwitch Parameters">
+Always consume static switches as a regular HLSL `bool` (`if (bUseDetail) { ... }`), **NOT** `#ifdef bUseDetail`!
+</Aside>
+
+### Texture Sampling
+
+Declaring `Texture2D AlbedoMap;` automatically injects `AlbedoMapSampler`. Always sample using:
+
+```hlsl
+float4 Albedo = Texture2DSample(AlbedoMap, AlbedoMapSampler, UV);
+```
+
+---
+
+## 4. Entry Functions (`@mode material`)
+
+1. **`void Main(FMaterialPixelParameters Parameters, out ...)`** *(aliases: `CalcPixel`, `CalcShading`)* — Pixel stage outputs.
+2. **`void CalcNormal(FMaterialPixelParameters Parameters, out float3 Normal)`** *(optional)* — Dedicated normal evaluation pass.
+   <Aside type="caution" title="Required for Forward CustomLight Normal Maps">
+   When using `@shading CustomLight` with a normal map, **always place normal evaluation in `CalcNormal`**. Forward CustomLight runs normals in a separate pre-pass (`bCustomLightNormalsOnlyBranch`) before populating `CustomLightPack`; outputting `Normal` inside `Main` causes lighting to see only the unperturbed vertex normal.
+   </Aside>
+3. **`void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)`** *(optional)* — Vertex WPO stage:
+
+```hlsl
+void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)
+{
+    float3 WorldPos = Parameters.WorldPosition;          // Camera-relative vertex position
+    float3 VertexNormal = normalize(Parameters.TangentToWorld[2]);
+    float2 UV = Parameters.TexCoords[0];                 // Auto-injected if referenced
+    float Mask = saturate(Parameters.VertexColor.r);     // Auto-injected if referenced
+    float TimeSec = ResolvedView.GameTime;               // Elapsed game time in seconds
+    float Wave = sin(TimeSec * 2.5f + WorldPos.x * 0.05f);
+    WorldPositionOffset = VertexNormal * (Wave * Mask * WaveAmplitude);
+}
+```
+
+### Valid `out` Pins in `Main`
+
+| Category | Valid `out` Pin Names |
+|---|---|
+| **Standard UE Pins** | `BaseColor`, `Metallic`, `Specular`, `Roughness`, `Anisotropy`, `EmissiveColor`, `Opacity`, `OpacityMask`, `Normal`, `WorldPositionOffset`, `SubsurfaceColor`, `AmbientOcclusion`, `Refraction`, `PixelDepthOffset` |
+| **Deferred ERS Pins** | `DeferredStyleData`, `LightIntensity`, `LumenSpecIntensity`, `MainLightBrighterIntensity`, `LumenDiffuseAOIntensity` |
+
+---
+
+## 5. Structs, Helper Functions & Common Pitfalls
+
+### Structs & Helper Functions
+
+Top-level `struct` definitions and helper functions are supported directly inside `.ers.hlsl` and can read non-texture `@param` and MPC globals directly.
+
+<Aside type="caution" title="SM5 Texture Rule">
+Never access global `Texture2D` / `SamplerState` objects inside helper functions (HLSL SM5 forbids object types inside generated local structs). Sample textures in `Main`/`CalcNormal` or pass `Texture2D Tex, SamplerState TexSampler` explicitly as function parameters.
+</Aside>
+
+### Common UE HLSL Pitfalls
+
+- **World Position (LWC)**: In pixel stage, use `WSHackToFloat(GetWorldPosition(Parameters))` or `Parameters.WorldPosition_CamRelative`. In `CalcVertex`, use `Parameters.WorldPosition`.
+- **UVs & VertexColor**: `Parameters.TexCoords[0..N]` and `Parameters.VertexColor` are automatically injected up to the highest referenced index.
+- **`@mode function` defaults**: **Every input parameter (including vectors!) must declare a default value**, otherwise UE preview compilation fails with `Missing function input`.
+- **`@domain PostProcess`**: Output `EmissiveColor`, use `GetViewportUV(Parameters)` + `ViewportUVToBufferUV`, and sample via `SceneTextureLookup(UV, 14, false)` — ERS automatically injects the required `UMaterialExpressionSceneTexture` nodes.

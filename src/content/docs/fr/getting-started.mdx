@@ -75,7 +75,7 @@ Le pipeline de rendu différé est le pipeline de rendu par défaut d'UE. Aucune
 
 <Aside type="caution" title="Note">
 
-Si vous utilisez **UE 5.7**, vous devez rechercher `Substrate` dans les paramètres du projet et désactiver l'option `Enable Substrate (Beta)`, sinon ERS ne fonctionnera pas correctement.
+Si vous utilisez **UE 5.7 / UE 5.8**, recherchez `Substrate` dans les paramètres du projet et désactivez l'option `Enable Substrate (Beta)` (`r.Substrate=False`), sinon Deferred ERS ne fonctionnera pas correctement.
 
 </Aside>
 
@@ -88,3 +88,13 @@ Pour utiliser le pipeline de rendu direct, vous devez configurer ce qui suit dan
 Rechezchez `Forward` dans les paramètres du projet et activez l'option `Use Forward Shading`.
 
 <LinkCard title="Comment utiliser ERS en rendu direct ?" href="/fr/nodes/forward-nodes/" />
+
+## 4. Nouveau workflow Matériaux IA Natifs (v2.0)
+
+Depuis **ERS v2.0**, en complément des nœuds de matériaux classiques, ERS intègre l'**Agent Native HLSL Material System** : rédigez des `UMaterial`, `UMaterialFunction` et `MPC + Global RT` natifs depuis un simple fichier `.ers.hlsl`, et déployez en un clic l'Agent Skill `ers-hlsl-material` pour permettre à votre assistant IA de compiler et vérifier vos shaders en boucle fermée.
+
+<LinkCard
+    title="Démarrer avec les Matériaux IA Natifs"
+    description="Authoring .ers.hlsl mono-fichier, installation de l'Agent Skill et modèles par pipeline."
+    href="/fr/ai-native/overview/"
+/>

@@ -4,9 +4,17 @@ sidebar:
   order: 2
 ---
 
-import { LinkCard } from '@astrojs/starlight/components';
-import { FileTree } from '@astrojs/starlight/components';
+import { Aside, LinkCard, FileTree } from '@astrojs/starlight/components';
 
+<Aside type="tip" title="Recommended: ERS v2.0 Includes Built-in AI Native .ers.hlsl Authoring">
+Starting with **ERS v2.0**, ERS ships with a native single-file `.ers.hlsl` compiler for Materials, MaterialFunctions, and MPC + Global RT (with hot-reload, GUID preservation, and a bundled Agent Skill) — **you no longer need the third-party `HLSLMaterial` plugin**. The guide below remains available for legacy projects and direct `Custom` node reference.
+</Aside>
+
+<LinkCard
+    title="Explore the Built-in AI Native Material System (Recommended in v2.0)"
+    description="Native .ers.hlsl workflow across PC Forward, Mobile SIMD, PC Deferred, and PostProcess."
+    href="/en/ai-native/overview/"
+/>
 
 ## Using the HLSL Plugin
 

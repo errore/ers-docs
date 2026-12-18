@@ -1,0 +1,150 @@
+---
+title: .ers.hlsl 语法与指令参考
+description: ERS Agent Native .ers.hlsl 文件的完整指令、@param 材质参数、入口函数、有效输出引脚及 UE HLSL 避坑指南。
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. 文件识别与公共头文件
+
+- 每个由 ERS 托管编译的文件**必须**包含首部标记 `// @ers-material`。
+- 不含 `// @ers-material` 的普通 `.ush` 文件仅作为公共头文件依赖，可在任意 `.ers.hlsl` 中通过虚拟着色器路径引入：
+
+```hlsl
+#include "/ERS/UserMaterials/MyShared.ush"
+```
+
+---
+
+## 2. Header 指令全览
+
+Header 指令以单行注释 `// @<directive> <value>` 写在文件顶部：
+
+```hlsl
+// @ers-material
+// @mode material                         // material（默认）| function | collection
+// @asset /Game/ERS_Materials/M_MyMat     // 可选；省略时根据相对路径自动推导
+// @use_collection "/Game/ERS_Materials/MPC_Global" // 可选（可重复）；按需导入 MPC 与 Global RT
+// @domain Surface                        // Surface（默认）| PostProcess | UI | DeferredDecal | Volume
+// @blend Opaque                          // Opaque（默认）| Masked | Translucent | Additive | Modulate | AlphaComposite | AlphaHoldout
+// @shading CustomLight                   // Forward: CustomLight | Deferred: DeferredCustomLight | 标准 UE: DefaultLit | Unlit | Subsurface | ClearCoat | TwoSidedFoliage | Hair | Cloth | Eye | SingleLayerWater | ThinTranslucent
+// @deferred_style Style2                 // 仅 Deferred ERS：Style1 | Style2 | Style3 | Style4（指定后自动启用 DeferredCustomLight）
+// @two_sided false                       // true | false
+// @tangent_space_normal true             // true（默认）| false（世界空间法线）
+// @mask_clip 0.3333                      // OpacityMaskClipValue（配合 @blend Masked）
+// @category "ERS/HLSL"                   // 可选（@mode function 时的节点库分类）
+// @auto_save true                        // 可选，覆盖项目设置的自动保存开关
+```
+
+| 指令 | 说明与默认值 |
+|---|---|
+| `@mode` | 生成资产类型：`material`（默认，生成 `UMaterial`）、`function`（生成 `UMaterialFunction`）、`collection`（生成 `MPC` + Global RT）。 |
+| `@asset` | 目标资产的虚拟路径（如 `/Game/ERS_Materials/M_MyMat`）。省略时自动依据文件相对路径和 `Default Asset Root` 推导。 |
+| `@use_collection` | 导入通过 `@mode collection` 生成的全局参数集合与 Global RT，可写多行。仅绑定代码中实际引用的符号，零多余采样器。 |
+| `@domain` | 材质域：`Surface`（默认）、`PostProcess`、`UI`、`DeferredDecal`、`Volume`。 |
+| `@blend` | 混合模式：`Opaque`（默认）、`Masked`、`Translucent`、`Additive`、`Modulate`、`AlphaComposite`、`AlphaHoldout`。 |
+| `@shading` | 着色模型：PC/Mobile 前向填 `CustomLight`（别名 `ERS`）；PC 延迟填 `DeferredCustomLight`（别名 `DeferredERS`）；也可使用任意标准 UE 着色模型。 |
+| `@deferred_style` | 仅延迟 ERS 有效：`Style1`、`Style2`、`Style3`、`Style4`，设置时自动激活 `DeferredCustomLight`。 |
+| `@two_sided` | 是否双面渲染（`true` / `false`）。 |
+| `@tangent_space_normal` | 是否使用切线空间法线（默认 `true`；设为 `false` 时输出世界空间法线）。 |
+| `@mask_clip` | `@blend Masked` 时的裁剪阈值（默认 `0.3333`）。 |
+
+---
+
+## 3. 材质参数声明（`// @param(...)`）
+
+在顶层 HLSL 全局变量上方添加 `// @param(...)` 注释即可将其自动编译为对应的 UE 材质参数节点，并保留 `ExpressionGUID`：
+
+```hlsl
+// @param(Group="Base", Default=(0.95, 0.85, 0.80, 1.0))
+float4 BaseTint;
+
+// @param(Group="Toon", Default=0.45, Min=0.0, Max=1.0, Sort=1)
+float ShadowThreshold;
+
+// @param(Group="Flags", Default=true, Static=true)
+bool bUseRim;
+
+// @param(Group="Textures", Default="/Engine/EngineResources/DefaultTexture")
+Texture2D AlbedoMap;
+```
+
+### 支持的属性与类型
+
+- **属性**：`Group`（别名 `Category`）、`Default`、`Min`、`Max`、`Static`（`true`/`false`）、`Sort`。
+- **标量与向量类型**：`float`、`half`、`int`、`uint`、`float2`、`float3`、`float4`、`bool`。
+- **纹理类型**：`Texture2D`、`TextureCube`、`Texture2DArray`、`Texture3D`、`TextureExternal`。
+
+### 动态 `bool` vs 静态开关（`Static=true`）
+
+- 普通 `bool bEnableRim;`：编译为动态标量参数（`ScalarParameter > 0.5`），可在运行时动态切换。
+- `// @param(Group="Flags", Default=true, Static=true)` `bool bUseDetail;`：编译为 UE 原生 `StaticSwitchParameter`（单文件最多 4 个）。
+
+<Aside type="caution" title="StaticSwitch 的正确写法">
+在 HLSL 代码中，**始终像普通 `bool` 一样用 `if (bUseDetail) { ... }` 使用静态开关**，请勿使用 `#ifdef bUseDetail`！
+</Aside>
+
+### 纹理采样规则
+
+声明 `Texture2D AlbedoMap;` 时，ERS 会自动注入对应的采样器 `AlbedoMapSampler`。采样时请始终使用 UE 跨平台宏：
+
+```hlsl
+float4 Albedo = Texture2DSample(AlbedoMap, AlbedoMapSampler, UV);
+```
+
+---
+
+## 4. 入口函数（`@mode material`）
+
+ERS 支持最多 3 个阶段入口函数：
+
+1. **`void Main(FMaterialPixelParameters Parameters, out ...)`**（别名：`CalcPixel`、`CalcShading`）
+   像素着色主入口，通过 `out` 参数声明要连接到材质主节点的输出引脚。
+2. **`void CalcNormal(FMaterialPixelParameters Parameters, out float3 Normal)`**（可选）
+   独立的法线计算入口。
+   <Aside type="caution" title="PC/Mobile Forward CustomLight 必读">
+   当使用 `@shading CustomLight` 且采样了法线贴图时，**必须将法线逻辑放在 `CalcNormal` 中**！因为 Forward CustomLight 会在 `bCustomLightNormalsOnlyBranch` 预通道先求值法线，再填充 `CustomLightPack`；若把 `out float3 Normal` 写在 `Main` 里，光照计算将看不到法线贴图扰动。
+   </Aside>
+3. **`void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)`**（可选）
+   顶点偏移（WPO）阶段入口：
+
+```hlsl
+void CalcVertex(FMaterialVertexParameters Parameters, out float3 WorldPositionOffset)
+{
+    float3 WorldPos = Parameters.WorldPosition;          // 相机相对顶点坐标 (float3)
+    float3 VertexNormal = normalize(Parameters.TangentToWorld[2]);
+    float2 UV = Parameters.TexCoords[0];                 // 引用即自动注入
+    float Mask = saturate(Parameters.VertexColor.r);     // 引用即自动注入
+    float TimeSec = ResolvedView.GameTime;               // 游戏经过时间（秒）
+    float Wave = sin(TimeSec * 2.5f + WorldPos.x * 0.05f);
+    WorldPositionOffset = VertexNormal * (Wave * Mask * WaveAmplitude);
+}
+```
+
+### 全部有效 `out` 输出引脚
+
+| 分类 | 可用 `out` 引脚名 |
+|---|---|
+| **标准 UE 引脚** | `BaseColor`、`Metallic`、`Specular`、`Roughness`、`Anisotropy`、`EmissiveColor`、`Opacity`、`OpacityMask`、`Normal`、`WorldPositionOffset`、`SubsurfaceColor`、`AmbientOcclusion`、`Refraction`、`PixelDepthOffset` |
+| **Deferred ERS 专属引脚** | `DeferredStyleData`、`LightIntensity`、`LumenSpecIntensity`、`MainLightBrighterIntensity`、`LumenDiffuseAOIntensity` |
+
+---
+
+## 5. 结构体、辅助函数与常见避坑
+
+### 顶层 `struct` 与辅助函数
+
+你可以在 `.ers.hlsl` 中直接编写顶层 `struct` 与辅助函数，并且辅助函数可以直接读取非纹理类 `@param` 与 MPC 全局变量。
+
+<Aside type="caution" title="SM5 纹理传递限制">
+由于 HLSL SM5 禁止在局部结构体字段中存放纹理/采样器对象，**请勿在辅助函数内部直接访问全局 `Texture2D` / `SamplerState`**。请在 `Main` / `CalcNormal` 中采样纹理，或将 `Texture2D Tex, SamplerState TexSampler` 作为显式函数参数传入。
+</Aside>
+
+### UE HLSL 常见避坑清单
+
+- **大世界坐标（LWC）**：在像素着色器中获取世界坐标，请使用 `WSHackToFloat(GetWorldPosition(Parameters))` 或 `Parameters.WorldPosition_CamRelative`；在 `CalcVertex` 中直接使用 `Parameters.WorldPosition`。
+- **UV 与顶点色自动注入**：`Parameters.TexCoords[0..N]` 和 `Parameters.VertexColor` 只要在代码中被引用，ERS 就会自动按最高索引生成对应节点输入，无需手动声明。
+- **`@mode function` 必填默认值**：编写材质函数时，**每一个输入参数（包括 `float2`/`float3`/`float4` 向量）都必须提供默认值**，否则 UE 预览编译会报 `Missing function input`。
+- **`@domain PostProcess` 场景纹理**：使用 `GetViewportUV(Parameters)` + `ViewportUVToBufferUV(UV)`，并通过 `SceneTextureLookup(UV, 14, false)` 采样；ERS 检测到 `SceneTextureLookup` 调用时会自动注入对应的 `UMaterialExpressionSceneTexture` 节点。

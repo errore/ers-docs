@@ -75,7 +75,7 @@ The deferred rendering pipeline is UE's default rendering pipeline. No additiona
 
 <Aside type="caution" title="Note">
 
-If you are using **UE 5.7**, you need to search for `Substrate` in Project Settings and disable the `Enable Substrate (Beta)` option, otherwise ERS will not work properly.
+If you are using **UE 5.7 / UE 5.8**, search for `Substrate` in Project Settings and disable `Enable Substrate (Beta)` (ensure `r.Substrate=False`), otherwise Deferred ERS will not work properly.
 
 </Aside>
 
@@ -88,3 +88,13 @@ To use the forward rendering pipeline, you need to configure the following in yo
 Search for `Forward` in Project Settings and enable the `Use Forward Shading` option.
 
 <LinkCard title="How to use ERS in forward rendering?" href="/en/nodes/forward-nodes/" />
+
+## 4. New AI Native Material Workflow (v2.0)
+
+Starting with **ERS v2.0**, alongside traditional Material Graph nodes, ERS ships with the built-in **Agent Native HLSL Material System**: author native `UMaterial`, `UMaterialFunction`, and `MPC + Global RT` assets directly from single-file `.ers.hlsl` text, and install the bundled `ers-hlsl-material` Agent Skill in one click so your AI coding assistant can write, hot-reload, and verify shaders end to end.
+
+<LinkCard
+    title="Get Started with AI Native Materials"
+    description="Single-file .ers.hlsl authoring, one-click Agent Skill setup, and multi-pipeline templates."
+    href="/en/ai-native/overview/"
+/>

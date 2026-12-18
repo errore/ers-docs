@@ -1,0 +1,155 @@
+---
+interface Props {
+  lang: string;
+}
+
+const { lang } = Astro.props;
+const t = Astro.locals.t;
+
+const agentTools = [
+  "Antigravity",
+  "Claude Code",
+  "Cursor",
+  "Codex",
+  "OpenCode",
+  "Windsurf",
+  "GitHub Copilot",
+  "Gemini CLI",
+];
+---
+
+<!-- 4 AI Native Capability Pillars -->
+<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-12">
+  <div class="feature-card p-6 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#B94747]/40 hover:shadow-md transition-all min-w-0">
+    <div class="w-10 h-10 mb-4 rounded-xl bg-[#B94747]/10 text-[#B94747] flex items-center justify-center">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+      </svg>
+    </div>
+    <h3 class="text-base font-semibold text-[#1a1a1a] mb-2">{t("landing.aiPillar1Title")}</h3>
+    <p class="text-sm text-[#656565] leading-relaxed break-words [overflow-wrap:anywhere]">{t("landing.aiPillar1Desc")}</p>
+  </div>
+
+  <div class="feature-card p-6 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#16a34a]/40 hover:shadow-md transition-all min-w-0">
+    <div class="w-10 h-10 mb-4 rounded-xl bg-[#16a34a]/10 text-[#16a34a] flex items-center justify-center">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+      </svg>
+    </div>
+    <h3 class="text-base font-semibold text-[#1a1a1a] mb-2">{t("landing.aiPillar2Title")}</h3>
+    <p class="text-sm text-[#656565] leading-relaxed break-words [overflow-wrap:anywhere]">{t("landing.aiPillar2Desc")}</p>
+  </div>
+
+  <div class="feature-card p-6 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#4646B9]/40 hover:shadow-md transition-all min-w-0">
+    <div class="w-10 h-10 mb-4 rounded-xl bg-[#4646B9]/10 text-[#4646B9] flex items-center justify-center">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+      </svg>
+    </div>
+    <h3 class="text-base font-semibold text-[#1a1a1a] mb-2">{t("landing.aiPillar3Title")}</h3>
+    <p class="text-sm text-[#656565] leading-relaxed break-words [overflow-wrap:anywhere]">{t("landing.aiPillar3Desc")}</p>
+  </div>
+
+  <div class="feature-card p-6 rounded-2xl bg-white border border-[#E0DFD6] hover:border-[#1a1a1a]/35 hover:shadow-md transition-all min-w-0">
+    <div class="w-10 h-10 mb-4 rounded-xl bg-[#1a1a1a]/8 text-[#1a1a1a] flex items-center justify-center">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+      </svg>
+    </div>
+    <h3 class="text-base font-semibold text-[#1a1a1a] mb-2">{t("landing.aiPillar4Title")}</h3>
+    <p class="text-sm text-[#656565] leading-relaxed break-words [overflow-wrap:anywhere]">{t("landing.aiPillar4Desc")}</p>
+  </div>
+</div>
+
+<!-- Legacy Material Graph vs ERS v2.0 AI Native Comparison -->
+<div class="mt-14 rounded-3xl bg-[#F4F4EF] border border-[#E0DFD6] p-6 sm:p-10">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <h3 class="text-2xl sm:text-3xl font-semibold text-[#1a1a1a]" style="font-family: Georgia, 'Times New Roman', serif;">
+        {t("landing.aiCompareTitle")}
+      </h3>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a
+        href={`/${lang}/ai-native/overview/`}
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1a1a1a] text-white hover:bg-[#333333] text-sm font-medium transition-colors"
+      >
+        <span>{t("landing.aiDocsCta")}</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <!-- Legacy Column -->
+    <div class="rounded-2xl bg-[#EBEAE2]/75 border border-[#DDDCD2] p-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1a1a1a]/8 text-[#656565] text-xs font-medium mb-5">
+        <span class="w-2 h-2 rounded-full bg-[#8E8A82]"></span>
+        <span>{t("landing.aiCompareLegacyLabel")}</span>
+      </div>
+      <ul class="space-y-3.5 text-sm text-[#656565]">
+        <li class="flex items-start gap-3">
+          <span class="mt-1 text-[#B94747] font-mono text-xs shrink-0">✕</span>
+          <span>{t("landing.aiCompareLegacy1")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-1 text-[#B94747] font-mono text-xs shrink-0">✕</span>
+          <span>{t("landing.aiCompareLegacy2")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-1 text-[#B94747] font-mono text-xs shrink-0">✕</span>
+          <span>{t("landing.aiCompareLegacy3")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-1 text-[#B94747] font-mono text-xs shrink-0">✕</span>
+          <span>{t("landing.aiCompareLegacy4")}</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- ERS v2.0 Column -->
+    <div class="rounded-2xl bg-white border border-[#1a1a1a]/15 shadow-sm p-6 relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1 flex">
+        <div class="flex-1 bg-[#B94747]"></div>
+        <div class="flex-1 bg-[#16a34a]"></div>
+        <div class="flex-1 bg-[#4646b9]"></div>
+      </div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16a34a]/10 text-[#15803d] text-xs font-semibold mb-5">
+        <span class="w-2 h-2 rounded-full bg-[#16a34a]"></span>
+        <span>{t("landing.aiCompareErsLabel")}</span>
+      </div>
+      <ul class="space-y-3.5 text-sm text-[#1a1a1a]">
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 text-[#16a34a] font-mono text-xs font-bold shrink-0">✓</span>
+          <span>{t("landing.aiCompareErs1")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 text-[#16a34a] font-mono text-xs font-bold shrink-0">✓</span>
+          <span>{t("landing.aiCompareErs2")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 text-[#16a34a] font-mono text-xs font-bold shrink-0">✓</span>
+          <span>{t("landing.aiCompareErs3")}</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <span class="mt-0.5 text-[#16a34a] font-mono text-xs font-bold shrink-0">✓</span>
+          <span>{t("landing.aiCompareErs4")}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Compatible AI Agents Strip -->
+  <div class="mt-8 pt-6 border-t border-[#E0DFD6]">
+    <p class="text-xs font-medium text-[#7F7F7F] mb-3.5">{t("landing.aiEcosystemLabel")}</p>
+    <div class="flex flex-wrap gap-2">
+      {agentTools.map((tool) => (
+        <span class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white border border-[#E0DFD6] text-xs font-medium text-[#1a1a1a]">
+          {tool}
+        </span>
+      ))}
+    </div>
+  </div>
+</div>
