@@ -697,7 +697,7 @@ function highlightHlslLine(line: string): React.ReactNode {
   });
 }
 
-export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
+function AiShaderWorkshopInner({ lang = "en" }: { lang?: string }) {
   const safeLang: LangCode =
     lang === "zh-cn" || lang === "fr" || lang === "en" ? lang : "en";
   const t = UI_TEXT[safeLang];
@@ -918,142 +918,171 @@ export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
     oldGeo.dispose();
   }, [shape]);
 
-  // Initialize Three.js WebGL stage
+  // Initialize Three.js WebGL stage (guarded against WebGL/anti-fingerprint browser extensions)
   useEffect(() => {
     const host = canvasHostRef.current;
     if (!host) return;
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: THREE.WebGLRenderer | null = null;
+    let geometry: THREE.BufferGeometry | null = null;
+    let material: THREE.ShaderMaterial | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let rafId = 0;
+    let onDown: ((e: PointerEvent) => void) | null = null;
+    let onMove: ((e: PointerEvent) => void) | null = null;
+    let onUp: (() => void) | null = null;
+    let disposed = false;
+
+    const cleanup = () => {
+      if (disposed) return;
+      disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+      if (renderer && onDown) {
+        renderer.domElement.removeEventListener("pointerdown", onDown);
+      }
+      if (onMove) window.removeEventListener("pointermove", onMove);
+      if (onUp) window.removeEventListener("pointerup", onUp);
+      if (meshRef.current) {
+        meshRef.current.geometry.dispose();
+      } else if (geometry) {
+        geometry.dispose();
+      }
+      material?.dispose();
+      renderer?.dispose();
+      meshRef.current = null;
+      uniformsRef.current = null;
+    };
+
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
         powerPreference: "high-performance",
       });
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      const width = host.clientWidth || 440;
+      const height = host.clientHeight || 280;
+      renderer.setSize(width, height);
+      host.innerHTML = "";
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+      camera.position.set(0, 0.08, 4.05);
+
+      const uniforms = {
+        uTime: { value: 0 },
+        uMode: { value: presetIdx },
+        uP1: { value: values.p1 },
+        uP2: { value: values.p2 },
+        uP3: { value: values.p3 },
+        uReveal: { value: 0 },
+        uResolution: { value: new THREE.Vector2(width * dpr, height * dpr) },
+      };
+      uniformsRef.current = uniforms;
+
+      geometry = new THREE.IcosahedronGeometry(1.2, 6);
+      material = new THREE.ShaderMaterial({
+        vertexShader: VERTEX_SHADER,
+        fragmentShader: FRAGMENT_SHADER,
+        uniforms,
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
+      meshRef.current = mesh;
+
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let rotY = 0.45;
+      let rotX = 0.22;
+      let velX = 0;
+      let velY = 0;
+
+      onDown = (e: PointerEvent) => {
+        isDragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      };
+      onMove = (e: PointerEvent) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        velY = dx * 0.008;
+        velX = dy * 0.008;
+        rotY += velY;
+        rotX = Math.max(-1.2, Math.min(1.2, rotX + velX));
+      };
+      onUp = () => {
+        isDragging = false;
+      };
+
+      renderer.domElement.addEventListener("pointerdown", onDown);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+
+      const activeRenderer = renderer;
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver((entries) => {
+          if (disposed) return;
+          for (const entry of entries) {
+            const w = Math.max(entry.contentRect.width, 100);
+            const h = Math.max(entry.contentRect.height, 100);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            activeRenderer.setSize(w, h);
+            uniforms.uResolution.value.set(w * dpr, h * dpr);
+          }
+        });
+        resizeObserver.observe(host);
+      }
+
+      const clock = new THREE.Clock();
+      const animate = () => {
+        if (disposed) return;
+        try {
+          rafId = requestAnimationFrame(animate);
+          const dt = Math.min(clock.getDelta(), 0.05);
+          uniforms.uTime.value += dt;
+
+          // Smooth unhurried sweep reveal animation (~2.1s)
+          const target = targetRevealRef.current;
+          if (target > currentRevealRef.current) {
+            currentRevealRef.current = Math.min(1, currentRevealRef.current + dt * 0.48);
+          } else {
+            currentRevealRef.current = target;
+          }
+          uniforms.uReveal.value = currentRevealRef.current;
+
+          if (!isDragging) {
+            rotY += dt * 0.36 + velY * 0.92;
+            rotX = Math.max(-1.2, Math.min(1.2, rotX + velX * 0.92));
+            velX *= 0.9;
+            velY *= 0.9;
+          }
+          mesh.rotation.y = rotY;
+          mesh.rotation.x = rotX;
+          activeRenderer.render(scene, camera);
+        } catch {
+          cleanup();
+          setWebglFailed(true);
+        }
+      };
+      animate();
     } catch {
+      cleanup();
       setWebglFailed(true);
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(dpr);
-    const width = host.clientWidth || 440;
-    const height = host.clientHeight || 280;
-    renderer.setSize(width, height);
-    host.innerHTML = "";
-    host.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(0, 0.08, 4.05);
-
-    const uniforms = {
-      uTime: { value: 0 },
-      uMode: { value: presetIdx },
-      uP1: { value: values.p1 },
-      uP2: { value: values.p2 },
-      uP3: { value: values.p3 },
-      uReveal: { value: 0 },
-      uResolution: { value: new THREE.Vector2(width * dpr, height * dpr) },
-    };
-    uniformsRef.current = uniforms;
-
-    const geometry = new THREE.IcosahedronGeometry(1.2, 6);
-    const material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
-      uniforms,
-    });
-
-    const mesh = new THREE.Mesh(geometry, material);
-    scene.add(mesh);
-    meshRef.current = mesh;
-
-    let isDragging = false;
-    let prevX = 0;
-    let prevY = 0;
-    let rotY = 0.45;
-    let rotX = 0.22;
-    let velX = 0;
-    let velY = 0;
-
-    const onDown = (e: PointerEvent) => {
-      isDragging = true;
-      prevX = e.clientX;
-      prevY = e.clientY;
-      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!isDragging) return;
-      const dx = e.clientX - prevX;
-      const dy = e.clientY - prevY;
-      prevX = e.clientX;
-      prevY = e.clientY;
-      velY = dx * 0.008;
-      velX = dy * 0.008;
-      rotY += velY;
-      rotX = Math.max(-1.2, Math.min(1.2, rotX + velX));
-    };
-    const onUp = () => {
-      isDragging = false;
-    };
-
-    renderer.domElement.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.max(entry.contentRect.width, 100);
-        const h = Math.max(entry.contentRect.height, 100);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        uniforms.uResolution.value.set(w * dpr, h * dpr);
-      }
-    });
-    resizeObserver.observe(host);
-
-    const clock = new THREE.Clock();
-    let rafId = 0;
-    const animate = () => {
-      rafId = requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      uniforms.uTime.value += dt;
-
-      // Smooth unhurried sweep reveal animation (~2.1s)
-      const target = targetRevealRef.current;
-      if (target > currentRevealRef.current) {
-        currentRevealRef.current = Math.min(1, currentRevealRef.current + dt * 0.48);
-      } else {
-        currentRevealRef.current = target;
-      }
-      uniforms.uReveal.value = currentRevealRef.current;
-
-      if (!isDragging) {
-        rotY += dt * 0.36 + velY * 0.92;
-        rotX = Math.max(-1.2, Math.min(1.2, rotX + velX * 0.92));
-        velX *= 0.9;
-        velY *= 0.9;
-      }
-      mesh.rotation.y = rotY;
-      mesh.rotation.x = rotX;
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      renderer.domElement.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      mesh.geometry.dispose();
-      material.dispose();
-      renderer.dispose();
-      meshRef.current = null;
-      uniformsRef.current = null;
-    };
+    return cleanup;
   }, []);
 
   const displayedPrompt = useMemo(
@@ -1076,7 +1105,8 @@ export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
   return (
     <div
       ref={rootRef}
-      className="rounded-3xl bg-[#161514] text-[#F4F4EF] border border-[#2C2A27] shadow-[0_20px_70px_rgba(26,26,26,0.16)] overflow-hidden"
+      translate="no"
+      className="notranslate rounded-3xl bg-[#161514] text-[#F4F4EF] border border-[#2C2A27] shadow-[0_20px_70px_rgba(26,26,26,0.16)] overflow-hidden"
     >
       {/* Top RGB signature hairline */}
       <div className="h-1 w-full flex">
@@ -1131,12 +1161,15 @@ export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <Sparkles className="w-4 h-4 text-[#E5C07B] shrink-0" />
                 <div className="text-sm text-[#F4F4EF] truncate font-sans leading-snug">
-                  {displayedPrompt || (
-                    <span className="text-[#6E6B64]">{t.promptPlaceholder}</span>
-                  )}
-                  {stage === "typing" && (
-                    <span className="inline-block w-[2px] h-4 bg-[#E5C07B] ml-0.5 align-middle animate-pulse" />
-                  )}
+                  <span className={displayedPrompt ? undefined : "text-[#6E6B64]"}>
+                    {displayedPrompt || t.promptPlaceholder}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block w-[2px] h-4 bg-[#E5C07B] ml-0.5 align-middle animate-pulse ${
+                      stage === "typing" ? "" : "hidden"
+                    }`}
+                  />
                 </div>
               </div>
 
@@ -1291,7 +1324,7 @@ export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
                   ? t.writingCode
                   : stage === "ready"
                   ? t.readyCode
-                  : ""}
+                  : "\u00A0"}
               </span>
               {stage === "ready" && (
                 <div className="flex items-center gap-2">
@@ -1446,5 +1479,95 @@ export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+interface WorkshopErrorBoundaryProps {
+  lang: LangCode;
+  children: React.ReactNode;
+}
+
+interface WorkshopErrorBoundaryState {
+  hasError: boolean;
+  retryKey: number;
+}
+
+class WorkshopErrorBoundary extends React.Component<
+  WorkshopErrorBoundaryProps,
+  WorkshopErrorBoundaryState
+> {
+  constructor(props: WorkshopErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, retryKey: 0 };
+  }
+
+  static getDerivedStateFromError(): Partial<WorkshopErrorBoundaryState> {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.warn("[AiShaderWorkshop] Recovered from runtime error:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const preset = PRESETS[0];
+      const t = UI_TEXT[this.props.lang];
+      return (
+        <div
+          translate="no"
+          className="notranslate rounded-3xl bg-[#161514] text-[#F4F4EF] border border-[#2C2A27] shadow-[0_20px_70px_rgba(26,26,26,0.16)] overflow-hidden"
+        >
+          <div className="h-1 w-full flex">
+            <div className="flex-1 bg-[#B94747]" />
+            <div className="flex-1 bg-[#16a34a]" />
+            <div className="flex-1 bg-[#4646b9]" />
+          </div>
+          <div className="p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="space-y-2 text-center sm:text-left">
+              <div className="text-xs font-mono text-[#E5C07B]">{preset.fileName}</div>
+              <p className="text-sm text-[#D6D3CA]">{preset.prompt[this.props.lang]}</p>
+              <div className="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    this.setState((s) => ({ hasError: false, retryKey: s.retryKey + 1 }))
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F4F4EF] text-[#1a1a1a] hover:bg-white transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t.replay}</span>
+                </button>
+                <a
+                  href={`/${this.props.lang}/ai-native/${preset.docSlug}`}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs bg-[#24221F] hover:bg-[#2F2C28] text-[#E5C07B] border border-[#35322D] transition-colors"
+                >
+                  <span>{t.openDocs}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+            <div
+              className="w-24 h-24 rounded-full shrink-0 shadow-2xl"
+              style={{
+                background: `radial-gradient(circle at 32% 30%, #F4F4EF 0%, ${preset.accent} 50%, #161514 100%)`,
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return <React.Fragment key={this.state.retryKey}>{this.props.children}</React.Fragment>;
+  }
+}
+
+export default function AiShaderWorkshop({ lang = "en" }: { lang?: string }) {
+  const safeLang: LangCode =
+    lang === "zh-cn" || lang === "fr" || lang === "en" ? lang : "en";
+  return (
+    <WorkshopErrorBoundary lang={safeLang}>
+      <AiShaderWorkshopInner lang={safeLang} />
+    </WorkshopErrorBoundary>
   );
 }
